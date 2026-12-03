@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>북극진동과 한파</title>
+<style>
+:root{--bg:#04070f;--panel:rgba(10,18,34,.82);--line:rgba(140,180,255,.25);--tx:#e8f0ff;--sub:#9fb4d8;--ac:#5cc8ff;--cold:#7fd4ff;--warn:#ffb347}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;overflow:hidden}
+#gl{position:fixed;inset:0;cursor:grab}
+#gl:active{cursor:grabbing}
+.panel{position:fixed;background:var(--panel);border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(8px);padding:12px 14px}
+#title{top:12px;left:12px;max-width:340px}
+#title h1{margin:0 0 4px;font-size:18px}
+#title p{margin:0;font-size:12px;color:var(--sub);line-height:1.5}
+#ctrl{top:12px;right:12px;width:310px;max-height:calc(100vh - 24px);overflow:auto}
+#ctrl h2{font-size:13px;margin:12px 0 6px;color:var(--ac)}
+#ctrl h2:first-child{margin-top:0}
+.row{display:flex;flex-wrap:wrap;gap:6px}
+button{background:rgba(255,255,255,.07);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font:inherit;font-size:12px;cursor:pointer}
+button:hover{background:rgba(92,200,255,.2)}
+button.on{background:rgba(92,200,255,.35);border-color:var(--ac)}
+input[type=range]{width:100%;accent-color:var(--ac)}
+.ao{display:flex;justify-content:space-between;font-size:11px;color:var(--sub)}
+#aoVal{font-size:22px;font-weight:700}
+#phase{font-size:13px;font-weight:700}
+#info{left:12px;bottom:12px;width:min(400px,calc(100vw - 350px));max-height:42vh;overflow:auto}
+#info h3{margin:0 0 6px;font-size:14px}
+#info p{margin:0 0 6px;font-size:12.5px;line-height:1.55}
+#info .src{font-size:11px;color:var(--sub);margin:0}
+#mini{text-align:center}
+#mini canvas{width:100%;display:block}
+#mini div{font-size:11px;color:var(--sub)}
+#temps{font-size:12px}
+#temps table{width:100%;border-collapse:collapse}
+#temps td{padding:2px 0}
+#temps td:last-child{text-align:right;font-weight:700}
+.note{font-size:10.5px;color:var(--sub);margin-top:4px;line-height:1.4}
+#tip{position:fixed;pointer-events:none;background:rgba(0,0,0,.75);padding:3px 7px;border-radius:6px;font-size:12px;display:none}
+@media(max-width:820px){#ctrl{width:250px}#title{display:none}}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div class="panel" id="title">
+<h1>북극진동과 한파</h1>
+<p>지구본을 끌어서 돌리고, 휠로 확대·축소합니다. 오른쪽 슬라이더로 북극진동(AO) 지수를 바꾸면 제트기류와 찬 공기가 어떻게 달라지는지 볼 수 있습니다.</p>
+</div>
+
+<div class="panel" id="ctrl">
+<h2>① 북극진동(AO) 지수</h2>
+<div class="ao"><span>음(−)</span><span id="aoVal">0.0</span><span>양(+)</span></div>
+<input type="range" id="ao" min="-4" max="4" step="0.1" value="0">
+<div id="phase"></div>
+<div class="row" style="margin-top:6px">
+<button data-ao="3">양의 위상</button>
+<button data-ao="0">중립</button>
+<button data-ao="-3.5">음의 위상</button>
+<button id="auto">▶ 자동 변화</button>
+</div>
+
+<h2>② 보이는 것 고르기</h2>
+<div class="row">
+<button class="on" data-t="jet">제트기류</button>
+<button class="on" data-t="cold">찬 공기</button>
+<button class="on" data-t="vortex">극소용돌이</button>
+<button class="on" data-t="cloud">구름</button>
+<button class="on" data-t="city">도시 기온</button>
+<button data-t="grid">위·경도선</button>
+</div>
+
+<h2>③ 시점 바꾸기</h2>
+<div class="row">
+<button data-v="pole">북극 위</button>
+<button data-v="asia">동아시아</button>
+<button data-v="europe">유럽</button>
+<button data-v="na">북아메리카</button>
+<button id="spin" class="on">자동 회전</button>
+<button id="time" class="on">파동 흔들림</button>
+</div>
+
+<h2>④ 도시 모의 기온 (1월)</h2>
+<div id="temps"></div>
+<h2>⑤ 북극 위에서 본 모습</h2>
+<div id="mini"><canvas id="mc" width="420" height="420"></canvas><div>노란 선=제트기류, 파란 영역=찬 공기 (바깥 원 30°N)</div></div>
+<div class="note">기온은 도시의 1월 평균(근사값)에서 찬 공기 영향을 뺀 교육용 모의값입니다. 실제 예보가 아닙니다.</div>
+</div>
+
+<div class="panel" id="info"></div>
+
+<div id="tip"></div>
+
+<script src="lib/three.min.js"></script>
+<script>
+const TEX = window.__TEX__ || {
+  day:'textures/earth_atmos_2048.jpg', spec:'textures/earth_specular_2048.jpg',
+  norm:'textures/earth_normal_2048.jpg', night:'textures/earth_lights_2048.png',
+  cloud:'textures/earth_clouds_1024.png'
+};
+const D2R = Math.PI/180;
+const ll2v = (lat,lon,r=1)=>new THREE.Vector3(r*Math.cos(lat*D2R)*Math.cos(lon*D2R), r*Math.sin(lat*D2R), -r*Math.cos(lat*D2R)*Math.sin(lon*D2R));
+
+/* ---------- 상태 ---------- */
+const S = {ao:0, auto:false, spin:true, time:true, tt:0, show:{jet:true,cold:true,vortex:true,cloud:true,city:true,grid:false}};
+
+/* 제트기류 위도(도): 경도 lon(라디안)에서. 셰이더와 같은 식 */
+function jetParams(ao){
+  const n = Math.min(1,Math.max(0,(4-ao)/8));      // 0=강한 양, 1=강한 음
+  return {base: 64 - 14*n, amp: 1.5 + 15*Math.pow(n,1.2), n};
+}
+function jetLat(lonRad, ao, t){
+  const p = jetParams(ao);
+  const ph = 0.35*Math.sin(t*0.12);                  // 느린 흔들림(정체 파동)
+  const w = 0.72*Math.sin(3*lonRad + 4.45 + ph) + 0.28*Math.sin(2*lonRad + 0.6 - ph*0.7);
+  return p.base + p.amp*w;
+}
+
+/* ---------- 장면 ---------- */
+const canvas = document.getElementById('gl');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.outputEncoding = THREE.sRGBEncoding;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(40,1,0.1,100);
+let camDist = 4.4;
+
+const sun = new THREE.DirectionalLight(0xffffff,1.25); sun.position.set(5,2,4); scene.add(sun);
+scene.add(new THREE.AmbientLight(0x5a6a8a,0.55));
+
+const earthGroup = new THREE.Group(); scene.add(earthGroup);
+const loader = new THREE.TextureLoader();
+const tex = k=>{const t=loader.load(TEX[k]); t.anisotropy=8; return t;};
+const dayT = tex('day'); dayT.encoding = THREE.sRGBEncoding;
+const nightT = tex('night'); nightT.encoding = THREE.sRGBEncoding;
+
+const earthMat = new THREE.MeshPhongMaterial({
+  map:dayT, specularMap:tex('spec'), normalMap:tex('norm'), normalScale:new THREE.Vector2(0.9,0.9),
+  specular:new THREE.Color(0x335577), shininess:22
+});
+earthMat.onBeforeCompile = sh=>{
+  sh.uniforms.nightMap = {value:nightT};
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>','#include <common>\nuniform sampler2D nightMap;')
+    .replace('#include <emissivemap_fragment>',
+     `#include <emissivemap_fragment>
+      #if NUM_DIR_LIGHTS > 0
+      float dN = dot(normal, directionalLights[0].direction);
+      float nf = smoothstep(0.08,-0.25,dN);
+      totalEmissiveRadiance += texture2D(nightMap, vUv).rgb * nf * 1.3;
+      #endif`);
+};
+const earth = new THREE.Mesh(new THREE.SphereGeometry(1,128,96), earthMat);
+earthGroup.add(earth);
+
+/* 구름 */
+const clouds = new THREE.Mesh(new THREE.SphereGeometry(1.012,96,64),
+  new THREE.MeshPhongMaterial({map:tex('cloud'),transparent:true,opacity:0.55,depthWrite:false}));
+earthGroup.add(clouds);
+
+/* 대기 광륜 */
+const atmoMat = new THREE.ShaderMaterial({
+  transparent:true, side:THREE.BackSide, blending:THREE.AdditiveBlending, depthWrite:false,
+  uniforms:{sunDir:{value:new THREE.Vector3(5,2,4).normalize()}},
+  vertexShader:`varying vec3 vN; varying vec3 vW; void main(){vN=normalize(normalMatrix*normal);vW=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:`varying vec3 vN; varying vec3 vW; uniform vec3 sunDir;
+   void main(){float i=pow(0.72-dot(vN,vec3(0,0,1.)),3.2); float lit=0.35+0.65*smoothstep(-0.3,0.5,dot(vW,sunDir));
+   gl_FragColor=vec4(0.25,0.55,1.0,1.)*i*1.5*lit;}`
+});
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(1.16,64,48), atmoMat));
+/* 앞쪽 얇은 대기 */
+const rimMat = new THREE.ShaderMaterial({
+  transparent:true, blending:THREE.AdditiveBlending, depthWrite:false,
+  vertexShader:`varying vec3 vN; void main(){vN=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:`varying vec3 vN; void main(){float f=pow(1.-max(dot(vN,vec3(0,0,1.)),0.),3.); gl_FragColor=vec4(0.3,0.6,1.,1.)*f*0.55;}`
+});
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(1.02,64,48), rimMat));
+
+/* 별 */
+(function(){
+  const n=2500, p=new Float32Array(n*3);
+  for(let i=0;i<n;i++){const v=new THREE.Vector3().randomDirection?new THREE.Vector3().randomDirection():new THREE.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5).normalize();
+    v.multiplyScalar(40+Math.random()*10);p.set([v.x,v.y,v.z],i*3);}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));
+  scene.add(new THREE.Points(g,new THREE.PointsMaterial({color:0xffffff,size:0.12,sizeAttenuation:true,transparent:true,opacity:.85})));
+})();
+
+/* ---------- 찬 공기 · 극소용돌이 셰이더 ---------- */
+const GLSL_JET = `
+uniform float uBase,uAmp,uPh,uTime;
+varying vec3 vP;
+float jetLat(float lon){
+  float w=0.72*sin(3.*lon+4.45+uPh)+0.28*sin(2.*lon+0.6-uPh*0.7);
+  return uBase+uAmp*w;
+}
+float hash(vec3 p){p=fract(p*0.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float noise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
+ return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
+            mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}
+`;
+const coldMat = new THREE.ShaderMaterial({
+  transparent:true, depthWrite:false,
+  uniforms:{uBase:{value:60},uAmp:{value:2},uPh:{value:0},uTime:{value:0},uOn:{value:1},uN:{value:0}},
+  vertexShader:`varying vec3 vP; void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader: GLSL_JET + `uniform float uOn,uN;
+  void main(){
+    vec3 p=normalize(vP);
+    float lat=degrees(asin(p.y)); float lon=atan(-p.z,p.x);
+    float jl=jetLat(lon);
+    float c=smoothstep(jl-4.,jl+3.,lat);              // 제트 북쪽 = 찬 공기
+    float n=noise(p*9.+vec3(uTime*0.05,0,0))*0.5+noise(p*22.-vec3(0,uTime*0.04,0))*0.5;
+    float a=c*(0.48+0.34*n)*uOn;
+    vec3 col=mix(vec3(0.35,0.7,1.0),vec3(0.85,0.95,1.0),smoothstep(0.4,1.,c)*n);
+    // 찬 공기 앞쪽 가장자리(한파 전선) 강조
+    float edge=smoothstep(0.15,0.45,c)*(1.-smoothstep(0.45,0.85,c));
+    col+=vec3(0.1,0.2,0.3)*edge;
+    gl_FragColor=vec4(col,a+edge*0.1*uOn);
+  }`
+});
+const coldShell = new THREE.Mesh(new THREE.SphereGeometry(1.018,128,96), coldMat);
+earthGroup.add(coldShell);
+
+const vortexMat = new THREE.ShaderMaterial({
+  transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
+  uniforms:{uBase:{value:60},uAmp:{value:2},uPh:{value:0},uTime:{value:0},uN:{value:0}},
+  vertexShader:`varying vec3 vP; void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader: GLSL_JET + `uniform float uN;
+  void main(){
+    vec3 p=normalize(vP);
+    float lat=degrees(asin(p.y)); float lon=atan(-p.z,p.x);
+    // 성층권 극소용돌이: 약해질수록(음의 AO) 찌그러지고 작아짐
+    float jl=jetLat(lon);
+    float edge=mix(60.,52.,uN)+ (jl-uBase)*0.55;
+    float body=smoothstep(edge-1.,edge+6.,lat);
+    float ang=lon+uTime*0.35*(1.-0.6*uN);            // 반시계(서→동) 회전, 약해지면 느려짐
+    float sw=noise(vec3(cos(ang)*(90.-lat)*0.09, sin(ang)*(90.-lat)*0.09,(90.-lat)*0.12));
+    float a=body*(0.10+0.40*sw)*(1.0-0.35*uN);
+    gl_FragColor=vec4(vec3(0.55,0.45,1.0)*a*1.4,a);
+  }`
+});
+const vortexShell = new THREE.Mesh(new THREE.SphereGeometry(1.07,128,96), vortexMat);
+earthGroup.add(vortexShell);
+
+/* ---------- 제트기류 선 + 흐르는 입자 ---------- */
+const jetGroup = new THREE.Group(); earthGroup.add(jetGroup);
+const NSEG = 360;
+const jetLineGeo = new THREE.BufferGeometry();
+jetLineGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array((NSEG+1)*3),3));
+const jetLines = [];
+[[0,0xffd36a,0.9],[1.2,0xff9f43,0.45],[-1.2,0xff9f43,0.45]].forEach(([off,c,o])=>{
+  const g = jetLineGeo.clone();
+  const ln = new THREE.Line(g,new THREE.LineBasicMaterial({color:c,transparent:true,opacity:o}));
+  ln.userData.off=off; jetGroup.add(ln); jetLines.push(ln);
+});
+const NP = 260;
+const pGeo = new THREE.BufferGeometry();
+pGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NP*3),3));
+const pData = Array.from({length:NP},()=>({lon:Math.random()*360-180, off:(Math.random()-.5)*5, sp:.6+Math.random()*.8}));
+const jetPts = new THREE.Points(pGeo,new THREE.PointsMaterial({color:0xfff2c0,size:0.022,transparent:true,opacity:.95,depthWrite:false}));
+jetGroup.add(jetPts);
+
+/* ---------- 위경도선 ---------- */
+const gridGroup = new THREE.Group(); earthGroup.add(gridGroup); gridGroup.visible=false;
+(function(){
+  const m = new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.22});
+  const eq = new THREE.LineBasicMaterial({color:0xff8080,transparent:true,opacity:.5});
+  for(let lat=-60;lat<=80;lat+=30){const pts=[];for(let l=0;l<=360;l+=3)pts.push(ll2v(lat,l,1.004));
+    gridGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),lat===0?eq:m));}
+  const ac = new THREE.LineBasicMaterial({color:0x8fe0ff,transparent:true,opacity:.5});
+  {const pts=[];for(let l=0;l<=360;l+=3)pts.push(ll2v(66.5,l,1.004));gridGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),ac));}
+  for(let lon=0;lon<360;lon+=30){const pts=[];for(let la=-90;la<=90;la+=3)pts.push(ll2v(la,lon,1.004));
+    gridGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),m));}
+})();
+
+/* ---------- 도시 ---------- */
+// base: 1월 평균기온 근사값(℃, 교육용)
+const CITIES = [
+ {n:'서울',lat:37.6,lon:127,base:-2},
+ {n:'베이징',lat:39.9,lon:116.4,base:-3},
+ {n:'이르쿠츠크',lat:52.3,lon:104.3,base:-17},
+ {n:'모스크바',lat:55.8,lon:37.6,base:-6},
+ {n:'베를린',lat:52.5,lon:13.4,base:1},
+ {n:'시카고',lat:41.9,lon:-87.6,base:-4},
+ {n:'뉴욕',lat:40.7,lon:-74,base:0},
+ {n:'도쿄',lat:35.7,lon:139.7,base:5},
+];
+const cityGroup = new THREE.Group(); earthGroup.add(cityGroup);
+CITIES.forEach(c=>{
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.014,16,12),new THREE.MeshBasicMaterial({color:0xffffff}));
+  m.position.copy(ll2v(c.lat,c.lon,1.025)); m.userData=c; c.mesh=m; cityGroup.add(m);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.02,0.026,32),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.6,side:THREE.DoubleSide}));
+  ring.position.copy(m.position); ring.lookAt(m.position.clone().multiplyScalar(2)); cityGroup.add(ring); c.ring=ring;
+});
+function coldAtP(c,ao,t){ // 셰이더와 같은 식(0~1)
+  const jl = jetLat(c.lon*D2R, ao, t);
+  const x = Math.min(1,Math.max(0,(c.lat-(jl-4))/7));
+  return x*x*(3-2*x);
+}
+const coldAt = c=>coldAtP(c,S.ao,S.tt);
+CITIES.forEach(c=>c.ref=coldAtP(c,0,0));          // 중립(AO=0)일 때를 평년 기준으로 삼는다
+function cityTemp(c){ return c.base - 14*(coldAt(c)-c.ref); }
+
+/* ---------- 조작 ---------- */
+let rotY = -2.2, rotX = 0.35, velY=0, velX=0, drag=false, lx=0, ly=0, target=null;
+canvas.addEventListener('pointerdown',e=>{drag=true;lx=e.clientX;ly=e.clientY;canvas.setPointerCapture(e.pointerId);target=null;});
+canvas.addEventListener('pointerup',()=>drag=false);
+canvas.addEventListener('pointermove',e=>{
+  if(drag){const k=0.0055*(camDist/4.4);velY=(e.clientX-lx)*k;velX=(e.clientY-ly)*k;rotY+=velY;rotX+=velX;
+    rotX=Math.max(-1.45,Math.min(1.45,rotX));lx=e.clientX;ly=e.clientY;}
+  hoverCheck(e);
+});
+canvas.addEventListener('wheel',e=>{e.preventDefault();camDist=Math.min(7,Math.max(1.9,camDist*(1+e.deltaY*0.001)));},{passive:false});
+canvas.addEventListener('dblclick',()=>{camDist=4.4;});
+// 터치 핀치
+let pd=0;
+canvas.addEventListener('touchmove',e=>{if(e.touches.length===2){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+  if(pd)camDist=Math.min(7,Math.max(1.9,camDist*(pd/d)));pd=d;}},{passive:true});
+canvas.addEventListener('touchend',()=>pd=0);
+
+const tip=document.getElementById('tip'), ray=new THREE.Raycaster(), mouse=new THREE.Vector2();
+function hoverCheck(e){
+  if(drag||!S.show.city){tip.style.display='none';return;}
+  mouse.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);
+  ray.setFromCamera(mouse,camera);
+  const hit=ray.intersectObjects(CITIES.map(c=>c.mesh))[0];
+  if(hit){const c=hit.object.userData;tip.textContent=`${c.n} ${cityTemp(c).toFixed(1)}℃ (모의)`;tip.style.left=e.clientX+12+'px';tip.style.top=e.clientY+12+'px';tip.style.display='block';}
+  else tip.style.display='none';
+}
+
+const VIEWS={pole:{lon:0,lat:90},asia:{lon:115,lat:42},europe:{lon:15,lat:52},na:{lon:-95,lat:45}};
+function flyTo(v){ // 해당 경위도가 정면에 오도록
+  target={rx:Math.min(1.45,v.lat*D2R*0.98),lon:v.lon,pole:v.lat>=89};
+}
+function applyTarget(){
+  if(!target)return;
+  // 점 (cos lon,·,-sin lon)이 +z(카메라 쪽)로 오도록 Y축 회전각 계산
+  const goalY = (-90 - target.lon)*D2R + Math.PI*0;
+  let dy = goalY - rotY; dy = Math.atan2(Math.sin(dy),Math.cos(dy));
+  rotY += dy*0.08; rotX += (target.rx-rotX)*0.08; velY=velX=0;
+  if(Math.abs(dy)<0.002&&Math.abs(target.rx-rotX)<0.002) target=null;
+}
+
+/* UI 연결 */
+const aoEl=document.getElementById('ao');
+function setAO(v){S.ao=Math.max(-4,Math.min(4,v));aoEl.value=S.ao;updateUI();}
+aoEl.addEventListener('input',()=>{S.auto=false;autoBtn.classList.remove('on');autoBtn.textContent='▶ 자동 변화';setAO(+aoEl.value);});
+document.querySelectorAll('[data-ao]').forEach(b=>b.onclick=()=>{S.auto=false;autoBtn.classList.remove('on');autoBtn.textContent='▶ 자동 변화';setAO(+b.dataset.ao);});
+const autoBtn=document.getElementById('auto');
+autoBtn.onclick=()=>{S.auto=!S.auto;autoBtn.classList.toggle('on',S.auto);autoBtn.textContent=S.auto?'■ 멈춤':'▶ 자동 변화';};
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{const k=b.dataset.t;S.show[k]=!S.show[k];b.classList.toggle('on',S.show[k]);applyShow();});
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>flyTo(VIEWS[b.dataset.v]));
+document.getElementById('spin').onclick=e=>{S.spin=!S.spin;e.target.classList.toggle('on',S.spin);};
+document.getElementById('time').onclick=e=>{S.time=!S.time;e.target.classList.toggle('on',S.time);};
+function applyShow(){
+  jetGroup.visible=S.show.jet; coldShell.visible=S.show.cold; vortexShell.visible=S.show.vortex;
+  clouds.visible=S.show.cloud; cityGroup.visible=S.show.city; gridGroup.visible=S.show.grid;
+}
+
+const INFO = [
+ {max:-2.5,t:'강한 음(−)의 위상: 한파가 남쪽으로 내려오기 쉬운 상태',
+  b:'극소용돌이가 약해지고 제트기류가 크게 굽이칩니다. 굽이가 남쪽으로 처진 곳(골)으로 북극의 찬 공기가 내려와 한반도·동아시아, 북미, 유럽 중위도에 한파가 나타나기 쉽습니다. 반대로 북쪽으로 올라간 곳(마루)은 상대적으로 따뜻합니다.'},
+ {max:-1,t:'약한 음(−)의 위상: 제트기류가 느슨해짐',
+  b:'북극 주변 바람이 약해지고 제트기류의 굽이가 커지기 시작합니다. 찬 공기가 중위도로 내려올 길이 열리는 단계입니다.'},
+ {max:1,t:'중립: 평년에 가까운 상태',
+  b:'제트기류가 완만하게 굽이치며 북극 찬 공기와 중위도 공기를 어느 정도 나눕니다. 그날그날의 날씨 변화가 한파 여부를 좌우합니다.'},
+ {max:2.5,t:'약한 양(+)의 위상: 찬 공기가 북극에 머무는 편',
+  b:'극소용돌이가 강해져 제트기류가 북극 주위를 비교적 곧게 돕니다. 북극의 찬 공기가 북쪽에 갇히는 경향이 커집니다.'},
+ {max:9,t:'강한 양(+)의 위상: 찬 공기가 북극에 갇힘',
+  b:'제트기류가 높은 위도에서 거의 원을 그리며 빠르게 돕니다. 북극의 찬 공기가 잘 내려오지 않아 중위도 겨울이 대체로 온화해지는 경향이 있습니다.'}
+];
+const infoEl=document.getElementById('info');
+function updateUI(){
+  document.getElementById('aoVal').textContent=(S.ao>0?'+':'')+S.ao.toFixed(1);
+  const it=INFO.find(i=>S.ao<=i.max);
+  document.getElementById('phase').textContent=it.t;
+  infoEl.innerHTML=`<h3>${it.t}</h3><p>${it.b}</p>
+   <p><b>관찰 질문</b> 지수를 −3 이상으로 낮추고 동아시아 시점으로 옮겨 서울의 모의 기온이 어떻게 변하는지 확인해 보세요.</p>
+   <p class="src">출처: NOAA Climate.gov·NCEI(북극진동), 기상청 2026년 1월 기후 분석(음의 북극진동과 베링해 부근 블로킹). 북극진동만으로 모든 한파가 설명되지는 않으며, 해수면 온도·시베리아 고기압 등도 함께 작용합니다. 화면의 모양은 이해를 돕기 위한 단순화 모형입니다.</p>`;
+}
+
+/* 도시 표 */
+function updateTemps(){
+  const rows=CITIES.map(c=>{const t=cityTemp(c);const col=t<=c.base-6?'#7fd4ff':t<=c.base-2?'#bfe6ff':'#e8f0ff';
+    return `<tr><td>${c.n}</td><td style="color:${col}">${t.toFixed(1)}℃</td></tr>`}).join('');
+  document.getElementById('temps').innerHTML=`<table>${rows}</table>`;
+}
+
+/* 2D 극지 미니맵 */
+const mc=document.getElementById('mc'), mx=mc.getContext('2d');
+function drawMini(){
+  const W=mc.width,cx=W/2,R=W/2-14; mx.clearRect(0,0,W,W);
+  // 단순화: 위쪽이 경도 0°, 동쪽이 시계 반대 방향
+  const xy=(lat,lon)=>{const r=(90-lat)/60*R; const a=lon*D2R; return [cx - r*Math.sin(a), cx - r*Math.cos(a)];};
+  mx.fillStyle='#0a1426';mx.beginPath();mx.arc(cx,cx,R+6,0,7);mx.fill();
+  // 찬 공기 영역
+  mx.beginPath();
+  for(let l=-180;l<=180;l+=2){const jl=jetLat(l*D2R,S.ao,S.tt);const [x,y]=xy(Math.max(30,jl),l);l===-180?mx.moveTo(x,y):mx.lineTo(x,y);}
+  mx.closePath();mx.fillStyle='rgba(120,200,255,.35)';mx.fill();
+  // 위도 원
+  mx.strokeStyle='rgba(255,255,255,.2)';mx.lineWidth=1;
+  [30,60].forEach(la=>{mx.beginPath();mx.arc(cx,cx,(90-la)/60*R,0,7);mx.stroke();});
+  mx.fillStyle='rgba(255,255,255,.5)';mx.font='20px sans-serif';mx.textAlign='center';
+  mx.fillText('0°',cx,cx-R-8+16);mx.fillText('90°E',cx-R+6,cx+6);mx.fillText('180°',cx,cx+R+0);mx.fillText('90°W',cx+R-10,cx+6);
+  // 제트
+  mx.beginPath();
+  for(let l=-180;l<=180;l+=2){const [x,y]=xy(jetLat(l*D2R,S.ao,S.tt),l);l===-180?mx.moveTo(x,y):mx.lineTo(x,y);}
+  mx.closePath();mx.strokeStyle='#ffd36a';mx.lineWidth=3;mx.stroke();
+  // 도시
+  CITIES.forEach(c=>{const [x,y]=xy(c.lat,c.lon);const t=cityTemp(c);
+    mx.fillStyle=t<=c.base-5?'#7fd4ff':'#fff';mx.beginPath();mx.arc(x,y,5,0,7);mx.fill();});
+  mx.fillStyle='#ffd36a';mx.font='bold 20px sans-serif';mx.textAlign='left';mx.fillText('— 제트기류',10,24);
+}
+
+/* ---------- 루프 ---------- */
+function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.setViewOffset(w,h,w>820?w*0.09:0,0,w,h);camera.updateProjectionMatrix();}
+addEventListener('resize',resize);resize();
+
+const clock=new THREE.Clock(); let acc=0;
+function loop(){
+  const dt=Math.min(clock.getDelta(),0.05);
+  if(S.auto){S.autoT=(S.autoT||0)+dt;setAO(3.2*Math.sin(S.autoT*0.35));}
+  if(S.time)S.tt+=dt;
+  if(!drag){ if(target)applyTarget(); else{ if(S.spin){rotY+=0.0012;} rotY+=velY;rotX+=velX;velY*=0.93;velX*=0.93;rotX=Math.max(-1.45,Math.min(1.45,rotX));} }
+  earthGroup.rotation.set(rotX,rotY,0,'XYZ');
+  earthGroup.rotation.order='XYZ';
+  clouds.rotation.y+=dt*0.004;
+  camera.position.set(0,0,camDist); camera.lookAt(0,0,0);
+
+  // 제트 파라미터 전달
+  const p=jetParams(S.ao), ph=0.35*Math.sin(S.tt*0.12);
+  [coldMat,vortexMat].forEach(m=>{const u=m.uniforms;u.uBase.value=p.base;u.uAmp.value=p.amp;u.uPh.value=ph;u.uTime.value=S.tt;u.uN.value=p.n;});
+  // 제트 선 갱신
+  jetLines.forEach(ln=>{const a=ln.geometry.attributes.position;
+    for(let i=0;i<=NSEG;i++){const lon=-180+i;const la=jetLat(lon*D2R,S.ao,S.tt)+ln.userData.off;const v=ll2v(la,lon,1.045);a.setXYZ(i,v.x,v.y,v.z);}a.needsUpdate=true;});
+  // 입자: 서→동 흐름, 속도는 양의 위상일수록 빠름
+  const speed=14+22*(1-p.n)*0+ (8-4*p.n)*2;
+  const pa=pGeo.attributes.position;
+  pData.forEach((q,i)=>{q.lon+=dt*q.sp*speed; if(q.lon>180)q.lon-=360;
+    const la=jetLat(q.lon*D2R,S.ao,S.tt)+q.off*0.6; const v=ll2v(la,q.lon,1.05); pa.setXYZ(i,v.x,v.y,v.z);});
+  pa.needsUpdate=true;
+  // 도시 색
+  CITIES.forEach(c=>{const k=coldAt(c);c.mesh.material.color.setRGB(1-0.55*k,1-0.15*k,1);c.ring.material.color.copy(c.mesh.material.color);});
+
+  acc+=dt; if(acc>0.15){acc=0;updateTemps();drawMini();}
+  renderer.render(scene,camera);
+  requestAnimationFrame(loop);
+}
+updateUI();applyShow();updateTemps();drawMini();loop();
+</script>
+</body>
+</html>
