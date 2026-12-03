@@ -35,6 +35,8 @@ input[type=range]{width:100%;accent-color:var(--ac)}
 #temps{font-size:12px}
 #temps table{width:100%;border-collapse:collapse}
 #temps td{padding:2px 0}
+#temps tr{cursor:pointer}
+#temps tr:hover td{background:rgba(92,200,255,.15)}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;border:1px solid #000}
 #temps td:last-child{text-align:right;font-weight:700}
 .clabel{z-index:2;position:fixed;left:0;top:0;pointer-events:none;font-size:12px;font-weight:700;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000,0 1px 2px #000;white-space:nowrap;transform:translate(10px,-50%)}
@@ -102,7 +104,7 @@ input[type=range]{width:100%;accent-color:var(--ac)}
 <button id="time" class="on">파동 흔들림</button>
 </div>
 
-<h2>④ 도시 모의 기온 (1월)</h2>
+<h2>④ 도시 모의 기온 (1월) <span style="font-weight:400;color:var(--sub);font-size:11px">· 도시 이름을 누르면 이동</span></h2>
 <div id="temps"></div>
 <h2>⑤ 북극 위에서 본 모습</h2>
 <div id="mini"><canvas id="mc" width="420" height="420"></canvas><div>노란 선=제트기류, 파란 영역=찬 공기 (바깥 원 30°N)</div></div>
@@ -475,10 +477,18 @@ function updateUI(){
 
 /* 도시 표 */
 function updateTemps(){
-  const rows=CITIES.map(c=>{const t=cityTemp(c);const col=t<=c.base-6?'#7fd4ff':t<=c.base-2?'#bfe6ff':'#e8f0ff';
-    return `<tr><td><span class="dot" style="background:${c.color}"></span>${c.n}</td><td style="color:${col}">${t.toFixed(1)}℃</td></tr>`}).join('');
+  const rows=CITIES.map((c,i)=>{const t=cityTemp(c);const col=t<=c.base-6?'#7fd4ff':t<=c.base-2?'#bfe6ff':'#e8f0ff';
+    return `<tr data-i="${i}" title="누르면 지구본이 이 도시로 이동합니다"><td><span class="dot" style="background:${c.color}"></span>${c.n}</td><td style="color:${col}">${t.toFixed(1)}℃</td></tr>`}).join('');
   document.getElementById('temps').innerHTML=`<table>${rows}</table>`;
 }
+
+document.getElementById('temps').addEventListener('click',e=>{
+  const tr=e.target.closest('tr[data-i]'); if(!tr)return;
+  const c=CITIES[+tr.dataset.i];
+  S.spin=false; document.getElementById('spin').classList.remove('on');
+  S.show.city=true; document.querySelector('[data-t=city]').classList.add('on'); applyShow();
+  velX=velY=0; flyTo({lon:c.lon,lat:c.lat});
+});
 
 /* 2D 극지 미니맵 */
 const mc=document.getElementById('mc'), mx=mc.getContext('2d');
