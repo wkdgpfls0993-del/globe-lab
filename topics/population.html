@@ -385,7 +385,8 @@ function applyShow(){
   cityGroup.visible = S.cities; cityLabels.forEach(L=>L.visible = S.cities);
   G.clouds.visible = S.clouds && !S.night;
 }
-document.getElementById('spin').onclick = e=>{ S.spin=!S.spin; G.setSpin(S.spin); e.target.classList.toggle('on', S.spin); };
+addEventListener('globe-spin', e=>{ S.spin=e.detail; });
+document.getElementById('spin').onclick = e=>{ S.spin=!G.getSpin(); G.setSpin(S.spin); e.target.classList.toggle('on', S.spin); };
 const hEl = document.getElementById('hScale');
 hEl.oninput = ()=>{ S.hk = +hEl.value; document.getElementById('hVal').textContent = '×'+S.hk.toFixed(1); layoutBars(); };
 const lEl = document.getElementById('lScale');

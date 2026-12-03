@@ -420,7 +420,8 @@ function applyShow() {
 }
 const spinBtn = document.getElementById('spin');
 let spinOn = true;
-spinBtn.onclick = () => { spinOn = !spinOn; G.setSpin(spinOn); spinBtn.classList.toggle('on', spinOn); };
+addEventListener('globe-spin', e => { spinOn = e.detail; });
+spinBtn.onclick = () => { spinOn = !G.getSpin(); G.setSpin(spinOn); spinBtn.classList.toggle('on', spinOn); };
 function noSpin() { spinOn = false; G.setSpin(false); spinBtn.classList.remove('on'); }
 document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { const v = VIEWS[b.dataset.v]; noSpin(); G.flyTo(v[0], v[1], v[2]); });
 

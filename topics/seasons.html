@@ -545,7 +545,8 @@ document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { const k =
 function setFollow(v) { S.follow = v; $('follow').classList.toggle('on', v); if (v) G.flyTo(SUN.decl, SUN.lon); }
 $('follow').onclick = () => setFollow(!S.follow);
 let spinOn = false;
-$('spin').onclick = () => { spinOn = !spinOn; G.setSpin(spinOn); $('spin').classList.toggle('on', spinOn); if (spinOn) setFollow(false); };
+addEventListener('globe-spin', e => { spinOn = e.detail; });
+$('spin').onclick = () => { spinOn = !G.getSpin(); G.setSpin(spinOn); $('spin').classList.toggle('on', spinOn); if (spinOn) setFollow(false); };
 function stopMove() { setFollow(false); spinOn = false; G.setSpin(false); $('spin').classList.remove('on'); }
 const VIEWS = {
   seoul: () => G.flyTo(37.6, 127, 4.0),

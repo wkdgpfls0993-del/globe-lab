@@ -39,6 +39,12 @@ table.t tr.click:hover td{background:rgba(92,200,255,.15)}
 #info p{margin:0 0 6px;font-size:12.5px;line-height:1.6}
 #info .src{font-size:11px;color:var(--sub);margin:0}
 
+/* 자동 회전 버튼 (화면 위 가운데) */
+.g-spin{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:6;background:rgba(10,18,34,.84);border:1px solid var(--line);border-radius:20px;padding:7px 14px;font-size:13px;font-weight:700;backdrop-filter:blur(8px)}
+.g-spin.on{background:rgba(10,18,34,.84);border-color:var(--ac)}
+.g-spin:hover{background:rgba(92,200,255,.25)}
+@media(max-width:820px){.g-spin{left:12px;transform:none}}
+
 /* 지구본 이름표 */
 .g-labels{position:fixed;inset:0;pointer-events:none;z-index:2}
 .g-label{position:fixed;left:0;top:0;pointer-events:none;font-size:12px;font-weight:700;color:#fff;white-space:nowrap;

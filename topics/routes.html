@@ -580,7 +580,8 @@ function setShow(k, v) {
 document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => setShow(b.dataset.t, !SHOW[b.dataset.t]));
 const VIEWS = { all: [52, 85, 4.3], pole: [86, 100, 3.8], asia: [40, 135, 3.4], red: [18, 55, 3.4], eu: [50, 10, 3.4] };
 document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { setFollow(null); const v = VIEWS[b.dataset.v]; G.flyTo(v[0], v[1], v[2]); });
-document.getElementById('spin').onclick = e => { S.spin = !S.spin; G.setSpin(S.spin); e.target.classList.toggle('on', S.spin); if (S.spin) setFollow(null); };
+addEventListener('globe-spin', e => { S.spin = e.detail; });
+document.getElementById('spin').onclick = e => { S.spin = !G.getSpin(); G.setSpin(S.spin); e.target.classList.toggle('on', S.spin); if (S.spin) setFollow(null); };
 document.querySelectorAll('[data-mm]').forEach(b => b.onclick = () => { S.mini = b.dataset.mm; document.querySelectorAll('[data-mm]').forEach(x => x.classList.toggle('on', x === b)); renderMiniBg(); });
 
 /* ---------- 점 누르기·마우스 올리기 ---------- */

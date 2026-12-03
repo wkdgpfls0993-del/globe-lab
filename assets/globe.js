@@ -150,7 +150,7 @@
     let rotY = (-90 - o.start.lon) * D2R, rotX = o.start.lat * D2R;
     let velY = 0, velX = 0, drag = false, lx = 0, ly = 0, target = null, spin = o.spin;
     const clampX = () => { rotX = Math.max(-1.5, Math.min(1.5, rotX)); };
-    canvas.addEventListener('pointerdown', e => { drag = true; lx = e.clientX; ly = e.clientY; canvas.setPointerCapture(e.pointerId); target = null; });
+    canvas.addEventListener('pointerdown', e => { if (spin) setSpin(false); drag = true; lx = e.clientX; ly = e.clientY; canvas.setPointerCapture(e.pointerId); target = null; });
     canvas.addEventListener('pointerup', () => drag = false);
     canvas.addEventListener('pointercancel', () => drag = false);
     canvas.addEventListener('pointermove', e => {
@@ -171,6 +171,23 @@
       }
     }, { passive: true });
     canvas.addEventListener('touchend', () => pd = 0);
+
+    /* 자동 회전 켜고 끄기: 화면 위 가운데 버튼 + 페이지의 #spin 버튼 모양을 함께 맞춘다 */
+    let spinBtn = null;
+    if (o.spinButton !== false) {
+      spinBtn = document.createElement('button');
+      spinBtn.className = 'g-spin';
+      spinBtn.addEventListener('click', () => setSpin(!spin));
+      document.body.appendChild(spinBtn);
+    }
+    function setSpin(v) {
+      spin = !!v;
+      if (spinBtn) { spinBtn.textContent = spin ? '⏸ 회전 멈추기' : '▶ 자동 회전'; spinBtn.classList.toggle('on', spin); }
+      const pageBtn = document.getElementById('spin');
+      if (pageBtn) pageBtn.classList.toggle('on', spin);
+      window.dispatchEvent(new CustomEvent('globe-spin', { detail: spin }));
+    }
+    setSpin(spin);
 
     function flyTo(lat, lon, dist) {
       target = { rx: Math.max(-1.5, Math.min(1.5, lat * D2R)), ry: (-90 - lon) * D2R };
@@ -281,7 +298,7 @@
       addLabel, addMarker, addLine, addTube, addGrid, pick, flyTo,
       labelsVisible: true,
       onFrame(fn) { frameFns.push(fn); },
-      setSpin(v) { spin = v; }, getSpin() { return spin; },
+      setSpin, getSpin() { return spin; },
       setSpinSpeed(v) { o.spinSpeed = v; },
       setNightLights(k) { nightUniform.value = k; },
       /* 밤 그늘 진하기 0~1 */
