@@ -533,7 +533,7 @@ function applyShow() {
   const sh = S.show;
   G.setNightLights(sh.shade ? 1.3 : 0);
   G.sun.intensity = sh.shade ? 1.25 : 0.25;
-  G.ambient.intensity = sh.shade ? 0.55 : 1.35;
+  G.ambient.intensity = sh.shade ? 0.3 : 1.35;
   termLine.visible = sh.term;
   lineGroup.visible = sh.lines;
   subGroup.visible = sh.sub; subLabel.visible = sh.sub;

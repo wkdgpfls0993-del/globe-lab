@@ -64,7 +64,7 @@
     /* 빛 */
     const sun = new THREE.DirectionalLight(0xffffff, 1.25);
     sun.position.copy(o.sunDir); scene.add(sun);
-    const amb = new THREE.AmbientLight(0x5a6a8a, 0.55); scene.add(amb);
+    const amb = new THREE.AmbientLight(0x5a6a8a, 0.3); scene.add(amb);
     let subsolar = null; // {lat,lon} 지정 시 지구에 붙은 태양 위치
 
     /* 지구 */
@@ -77,7 +77,7 @@
     const nightUniform = { value: o.nightLights ? 1.3 : 0 };
     const earthMat = new THREE.MeshPhongMaterial({
       map: dayT, specularMap: tex('spec'), normalMap: tex('norm'), normalScale: new THREE.Vector2(0.9, 0.9),
-      specular: new THREE.Color(0x335577), shininess: 22
+      specular: new THREE.Color(0x1c2c40), shininess: 40
     });
     earthMat.onBeforeCompile = sh => {
       sh.uniforms.nightMap = { value: nightT };
@@ -98,6 +98,24 @@
     const clouds = new THREE.Mesh(new THREE.SphereGeometry(1.012, 96, 64),
       new THREE.MeshPhongMaterial({ map: tex('cloud'), transparent: true, opacity: o.cloudOpacity, depthWrite: false }));
     clouds.visible = o.clouds; earthGroup.add(clouds);
+
+    /* 밤 그늘: 지구 위 모든 겹(시간대 색, 경계선 등)까지 밤쪽을 어둡게 덮고, 그 위에 도시 불빛을 다시 얹는다 */
+    const shadeMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false,
+      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      uniforms: { sunDir: { value: o.sunDir.clone().normalize() }, nightMap: { value: nightT }, nightK: nightUniform, strength: { value: o.nightShade ?? 0.72 } },
+      vertexShader: `varying vec3 vW; varying vec2 vUv; void main(){vUv=uv;vW=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader: `varying vec3 vW; varying vec2 vUv; uniform vec3 sunDir; uniform sampler2D nightMap; uniform float nightK, strength;
+        void main(){
+          float on = step(0.001, nightK);
+          float d = dot(normalize(vW), sunDir);
+          float a = smoothstep(0.06, -0.18, d) * strength * on;
+          vec3 lights = texture2D(nightMap, vUv).rgb * nightK * 0.75 * smoothstep(0.0, -0.2, d);
+          gl_FragColor = vec4(lights * on, a);
+        }`
+    });
+    const shade = new THREE.Mesh(new THREE.SphereGeometry(1.028, 128, 96), shadeMat);
+    shade.renderOrder = 50; earthGroup.add(shade);
 
     /* 대기 */
     const atmoMat = new THREE.ShaderMaterial({
@@ -266,6 +284,8 @@
       setSpin(v) { spin = v; }, getSpin() { return spin; },
       setSpinSpeed(v) { o.spinSpeed = v; },
       setNightLights(k) { nightUniform.value = k; },
+      /* 밤 그늘 진하기 0~1 */
+      setNightShade(v) { shadeMat.uniforms.strength.value = v; },
       /* 태양 바로 아래 지점(직하점). null 이면 화면 고정 햇빛 */
       setSubsolar(lat, lon) { subsolar = (lat == null) ? null : { lat, lon }; },
       setDist(d) { camDistGoal = d; },
@@ -298,9 +318,9 @@
       if (subsolar) {
         earthGroup.updateMatrixWorld(true);
         const s = ll2v(subsolar.lat, subsolar.lon, 10); earthGroup.localToWorld(s);
-        sun.position.copy(s); atmoMat.uniforms.sunDir.value.copy(s).normalize();
+        sun.position.copy(s); atmoMat.uniforms.sunDir.value.copy(s).normalize(); shadeMat.uniforms.sunDir.value.copy(s).normalize();
       } else {
-        sun.position.copy(o.sunDir); atmoMat.uniforms.sunDir.value.copy(o.sunDir).normalize();
+        sun.position.copy(o.sunDir); atmoMat.uniforms.sunDir.value.copy(o.sunDir).normalize(); shadeMat.uniforms.sunDir.value.copy(o.sunDir).normalize();
       }
       frameFns.forEach(f => f(dt, time));
       renderer.render(scene, camera);
