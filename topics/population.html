@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>세계 인구와 도시 분포</title>
+<link rel="stylesheet" href="../assets/common.css">
+<style>
+#yearBadge{display:inline-block;font-size:11px;background:rgba(92,200,255,.18);border:1px solid var(--ac);border-radius:6px;padding:1px 6px;margin-left:4px;color:var(--ac);font-weight:700;vertical-align:2px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11px;color:var(--sub);margin-top:6px}
+.legend span{white-space:nowrap}
+.sl{display:flex;justify-content:space-between;font-size:11px;color:var(--sub);margin-top:4px}
+.sl b{color:var(--tx)}
+#topTbl tr.sel td,#cityTbl tr.sel td{background:rgba(255,59,92,.18)}
+#topTbl tr.kor td{color:#ff8098}
+.bar{height:6px;border-radius:3px;display:inline-block;vertical-align:1px}
+#contTbl td.b{width:90px}
+.scroll{max-height:190px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.scroll table.t th{position:sticky;top:0;background:#0c1830}
+.mbtn{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.cmp{display:flex;gap:8px;margin:6px 0}
+.cmp div{flex:1;border-radius:8px;padding:7px 9px;font-size:12.5px;background:rgba(255,255,255,.05);border:1px solid var(--line)}
+.mbox .note{font-size:11.5px}
+#modeLbl{font-size:12px;font-weight:700;margin-top:4px}
+@media(max-width:820px){.cmp{flex-direction:column}.scroll{max-height:140px}#ctrl{max-height:calc(68vh - 24px)}}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div class="panel" id="title">
+  <a class="home" href="../index.html">← 처음 화면</a>
+  <h1>세계 인구와 도시 분포</h1>
+  <p>지구본을 끌어서 돌리고, 휠로 확대·축소합니다. 나라마다 세운 막대의 높이는 인구에 비례합니다<span id="yearBadge"></span>. 대도시 점과 밤의 불빛을 함께 보며 사람들이 어디에 모여 사는지 찾아보세요.</p>
+  <button class="primary" id="why" style="margin-top:8px;width:100%">📘 원리 알아보기</button>
+</div>
+
+<div class="panel" id="ctrl">
+  <h2>① 보이는 것</h2>
+  <div class="row">
+    <button class="on" data-t="bars">인구 막대</button>
+    <button class="on" data-t="names">나라 이름(상위 10)</button>
+    <button data-t="cities">대도시 30곳</button>
+    <button class="on" data-t="clouds">구름</button>
+    <button class="on" id="spin">자동 회전</button>
+  </div>
+  <div class="sl"><span>막대 높이 배율</span><b id="hVal">×1.0</b></div>
+  <input type="range" id="hScale" min="0.2" max="3" step="0.1" value="1">
+  <div class="legend" id="legend"></div>
+
+  <h2>② 낮 지구 · 밤 지구</h2>
+  <div class="row">
+    <button class="on" id="dayBtn">☀️ 낮 지구</button>
+    <button id="nightBtn">🌙 밤 지구</button>
+    <button id="altBtn">▶ 번갈아 보기</button>
+  </div>
+  <div id="modeLbl"></div>
+  <div class="sl"><span>밤 불빛 밝기</span><b id="lVal">×1.0</b></div>
+  <input type="range" id="lScale" min="0.4" max="3" step="0.1" value="1">
+
+  <h2>③ 시점 이동</h2>
+  <div class="row" id="views"></div>
+
+  <h2>④ 인구 상위 10개국 <span style="font-weight:400;color:var(--sub);font-size:11px">· 누르면 이동</span></h2>
+  <table class="t" id="topTbl"></table>
+  <div class="note" id="korNote"></div>
+
+  <h2>⑤ 대륙별 인구</h2>
+  <table class="t" id="contTbl"></table>
+  <div class="note" id="sumNote"></div>
+
+  <h2>⑥ 대도시 (UN, <span id="cityYear"></span>년) <span style="font-weight:400;color:var(--sub);font-size:11px">· 누르면 이동</span></h2>
+  <div class="scroll"><table class="t" id="cityTbl"></table></div>
+  <div class="note">UN 「세계 도시화 전망 2025」의 ‘도시’ 기준(격자 인구 밀도)으로 센 값입니다. 다른 자료의 도시 인구와 다를 수 있습니다.</div>
+</div>
+
+<div class="panel" id="info"></div>
+
+<div class="modal" id="modal"><div class="mbox">
+  <button class="close" id="mclose">✕ 닫기</button>
+  <h2>사람들은 어디에, 왜 모여 살까?</h2>
+  <p class="lead">차례대로 읽고 아래 버튼으로 지구본에서 직접 확인해 보세요.</p>
+
+  <div class="step"><h3>① 인구는 고르게 퍼져 있지 않다</h3>
+    <p id="mStep1"></p>
+    <p>세계지리 개론서는 세계 인구의 약 3분의 2가 <b>동아시아(중국 등), 남아시아(인도 등)와 인도네시아, 유럽</b>의 세 무리에 몰려 있다고 설명합니다. 지구본에서 막대가 빽빽한 곳을 찾아보세요.</p>
+  </div>
+
+  <div class="step"><h3>② 사람이 많이 모이는 조건</h3>
+    <ul>
+      <li><b>기후</b>: 너무 덥거나 춥지 않고 비가 알맞게 오는 <b>온대 기후</b>를 사람들이 좋아합니다.</li>
+      <li><b>물</b>: 마시고 농사지을 <b>민물</b>이 있어야 합니다. 물이 모자라면 사람이 살기 어렵습니다.</li>
+      <li><b>지형과 흙</b>: 평평하고 낮은 땅(<b>평야</b>)은 흙이 깊어 농사짓기 쉽고, 집과 길을 짓기도 쉽습니다. 강 하구에 흙이 쌓여 생긴 <b>삼각주</b>처럼 기름진 땅에는 많은 사람이 먹고살 수 있습니다.</li>
+      <li><b>일자리와 교통</b>: 공장·회사 같은 <b>일자리</b>가 많고 도로·철도가 잘 이어진 곳으로 사람들이 옮겨 갑니다. 그래서 산업이 발달한 곳에 대도시가 생깁니다.</li>
+    </ul>
+    <p>지구본에서 인도·방글라데시와 중국 동부를 확대해 보세요. 막대와 대도시 점이 많은 곳 둘레에 큰 강과 평야, 바닷가가 있는지 찾아보세요.</p>
+  </div>
+
+  <div class="step"><h3>③ 사람이 적은 곳</h3>
+    <ul>
+      <li><b>사막(너무 건조)</b>: 사하라, 아라비아반도, 고비 사막처럼 비가 적어 농사를 지을 물이 없습니다.</li>
+      <li><b>극지와 추운 곳</b>: 땅이 오래 얼어 있고 농작물이 자랄 수 있는 기간이 짧습니다. 남극에는 나라가 없어 막대도 없습니다.</li>
+      <li><b>높은 산지</b>: 경사가 급하고 춥고, 눈과 얼음이 덮여 농사와 길 내기가 어렵습니다(예: 히말라야·티베트고원).</li>
+      <li><b>열대 우림(너무 습함)</b>: 비가 아주 많아 흙의 양분이 씻겨 나가 농사가 어렵습니다(예: 아마존).</li>
+    </ul>
+    <p>다만 이런 곳에도 자원(광산·석유)이나 관광 때문에 도시가 생기기도 합니다. 막대는 <b>나라 전체 인구</b>를 나라 가운데 한 점에 세운 것이라, 나라 안에서 사람이 어디에 사는지는 막대만으로 알 수 없다는 점도 기억하세요.</p>
+  </div>
+
+  <div class="step"><h3>④ 대도시: ‘도시’를 어떻게 세느냐에 따라 순위가 바뀐다</h3>
+    <p>UN 「세계 도시화 전망 2025」는 나라마다 다른 행정 구역 대신, 위성 자료로 만든 1km×1km 격자에서 <b>1km²에 1,500명 이상</b>이 살고 <b>이어진 인구가 5만 명 이상</b>인 곳을 ‘도시’로 봅니다. 이 기준으로 2025년 가장 큰 도시는 <b id="mTop1"></b>입니다.</p>
+    <div class="cmp">
+      <div><b>이 페이지(UN 2025, 격자 기준)</b><br><span id="mSeoul"></span></div>
+      <div><b>다른 기준</b><br>행정 구역(예: 서울특별시)만 세거나, 2018년판처럼 나라마다 정한 ‘도시 집적지’ 기준을 쓰면 인구와 순위가 달라집니다. 그래서 대도시 순위는 <b>출처와 연도</b>를 꼭 함께 적어야 합니다.</div>
+    </div>
+    <p>UN은 2025년에 인구 1,000만 명 이상인 <b>메가시티</b>가 <b id="mMega"></b>곳이라고 했습니다(이 페이지는 UN 표에서 직접 셌습니다).</p>
+  </div>
+
+  <div class="step"><h3>⑤ 밤 불빛과 인구는 꼭 일치하지 않는다</h3>
+    <p>미국 항공우주국(NASA)은 밤의 도시 불빛이 사람이 사는 곳을 <b>꽤 잘 보여 주지만 늘 그렇지는 않다</b>고 설명합니다.</p>
+    <ul>
+      <li><b>경제 수준</b>: 한반도가 좋은 예입니다. <span id="mKorea"></span> 그런데 밤 지구에서 남쪽은 환하고 북쪽은 평양 둘레만 희미합니다. 불빛은 사람 수보다 <b>전기를 얼마나 쓰느냐</b>를 더 잘 보여 줍니다.</li>
+      <li><b>전기 보급</b>: 2023년에 전기를 쓰지 못한 사람은 세계에서 약 6억 6,600만 명이고, 그중 85%가 사하라 이남 아프리카에 삽니다. 그래서 인구 막대가 높은 아프리카 나라도 밤에는 어둡게 보일 수 있습니다.</li>
+      <li><b>사람이 없는 불빛</b>: 바다 위 고기잡이배, 유전·가스전의 불꽃, 산불도 밤 사진에 빛으로 찍힙니다.</li>
+    </ul>
+    <p class="note" style="margin:4px 0 0">이 지구본의 밤 불빛 질감은 NASA 밤 불빛 영상을 바탕으로 한 three.js 예제 이미지입니다. 촬영 연도는 <span class="tag">확인 필요</span> 이며, 최근 모습과 다를 수 있습니다(단순화한 저해상도 이미지).</p>
+  </div>
+
+  <div class="mbtn">
+    <button id="mNightKorea">🌙 밤 지구로 한반도 보기</button>
+    <button id="mAfrica">아프리카: 막대와 밤 불빛 비교</button>
+    <button id="mCities">대도시 30곳 켜고 아시아 보기</button>
+  </div>
+
+  <div class="quiz"><b>생각해 보기</b><br>
+    1. 인구 상위 10개국 가운데 아시아 나라는 몇 개인가요? 왜 아시아에 사람이 많이 살까요?<br>
+    2. 오스트레일리아는 땅이 넓은데 막대가 낮습니다. 나라 안쪽에는 어떤 환경이 펼쳐져 있을까요?<br>
+    3. 밤 지구에서 남한과 북한을 비교해 보세요. 인구 차이에 비해 불빛 차이가 큰 까닭은 무엇일까요?<br>
+    4. 아프리카 나라의 막대 높이와 밤 불빛 밝기가 다른 곳을 찾아보세요. 무엇 때문일까요?<br>
+    5. 같은 서울인데 자료마다 인구가 다른 까닭은 무엇일까요?
+  </div>
+  <p class="note">참고: World Bank 세계개발지표 SP.POP.TOTL(나라별 인구) · Natural Earth 1:50m 나라 경계의 표시 위치 · UN DESA 「World Urbanization Prospects 2025」 File 18과 보도자료(2025.11.18) · People, Places, and Cultures(오클라호마 주립대 공개 교재) 2.1 Population · BBC Bitesize National 4 Geography ‘Factors influencing global population distribution’ · NASA Earth Observatory ‘Korea and the Yellow Sea’(2012) · Tracking SDG 7: The Energy Progress Report 2025(World Bank 보도자료). 설명은 중학생 눈높이로 단순화했습니다.</p>
+</div></div>
+<div id="tip"></div>
+
+<script src="../assets/three.min.js"></script>
+<script src="../assets/textures.js"></script>
+<script src="../assets/globe.js"></script>
+<script src="../data/population_data.js"></script>
+<script>
+/* =========================================================
+   세계 인구와 도시 분포
+   - 나라 인구: World Bank SP.POP.TOTL (data/population_data.js, tools/population_build.py 로 생성)
+   - 대도시: UN DESA WUP 2025 File 18 (같은 데이터 파일)
+   - 합계·비율·순위는 모두 아래 코드에서 데이터로 계산
+   ========================================================= */
+const D = window.DATA_POP;
+const G = Globe.create({ start:{lat:28, lon:95}, dist:4.2 });
+const D2R = Math.PI/180;
+
+const CONT = ['아시아','아프리카','유럽','북아메리카','남아메리카','오세아니아'];
+const CCOL = {'아시아':'#ff9f43','아프리카':'#ffe066','유럽':'#5cc8ff','북아메리카':'#6be39a','남아메리카':'#c084fc','오세아니아':'#2dd4bf'};
+const KOR_COL = '#ff3b5c';
+const CITY_COL = '#ffffff';
+
+/* ---------- 숫자 표기 ---------- */
+function fmtPop(n){                       // 14억 6,387만 명 형식
+  const m = Math.round(n/1e4), e = Math.floor(m/1e4), r = m%1e4;
+  if (e) return `${e}억${r ? ' '+r.toLocaleString('ko-KR')+'만' : ''}`;
+  if (m >= 1) return `${m.toLocaleString('ko-KR')}만`;
+  return n.toLocaleString('ko-KR');
+}
+const pct = (a,b,d=1) => (a/b*100).toFixed(d);
+
+/* ---------- 데이터 계산 ---------- */
+const C = D.countries.slice().sort((a,b)=>b.pop-a.pop);
+C.forEach((c,i)=>c.rank=i+1);
+const TOTAL = C.reduce((s,c)=>s+c.pop,0);
+const MAXP = C[0].pop;
+const contSum = {}; CONT.forEach(k=>contSum[k]=0);
+C.forEach(c=>contSum[c.c]+=c.pop);
+const KOR = C.find(c=>c.iso==='KOR'), PRK = C.find(c=>c.iso==='PRK');
+const CITIES = D.cities.slice().sort((a,b)=>a.rank-b.rank);
+const MAXC = CITIES[0].pop;
+const SEOUL = CITIES.find(c=>c.iso==='KOR');
+
+document.getElementById('yearBadge').textContent = `${D.year}년`;
+document.getElementById('cityYear').textContent = D.cityYear;
+
+/* ---------- 인구 막대 (InstancedMesh: 나라 하나 = 원기둥 하나) ---------- */
+const BAR_H = 0.45;        // 인구 1위 나라 막대 높이(지구 반지름 1 기준) × 배율
+const BAR_W = 0.0065;
+const S = { bars:true, names:true, cities:false, clouds:true, spin:true, night:false, alt:false, hk:1, lk:1, sel:null };
+const barC = C.filter(c=>c.lat!=null);
+const cyl = new THREE.CylinderGeometry(1,1,1,10,1); cyl.translate(0,0.5,0);
+const barMat = new THREE.MeshBasicMaterial({ transparent:true, opacity:.93 });
+const bars = new THREE.InstancedMesh(cyl, barMat, barC.length);
+G.earthGroup.add(bars);
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), UP = new THREE.Vector3(0,1,0);
+const barH = c => Math.max(0.0015, BAR_H * S.hk * c.pop / MAXP);
+function layoutBars(){
+  barC.forEach((c,i)=>{
+    const n = G.ll2v(c.lat, c.lon, 1).normalize();
+    _q.setFromUnitVectors(UP, n);
+    const w = c.iso==='KOR' ? BAR_W*1.25 : BAR_W;
+    _s.set(w, barH(c), w);
+    _m.compose(n.clone().multiplyScalar(0.998), _q, _s);
+    bars.setMatrixAt(i, _m);
+  });
+  bars.instanceMatrix.needsUpdate = true;
+  nameLabels.forEach(L=>{ L.r = 1.0 + barH(L.c) + 0.01; });
+  if (korLabel) korLabel.r = 1.0 + barH(KOR) + 0.012;
+}
+const _col = new THREE.Color();
+function colorBars(){
+  barC.forEach((c,i)=>{
+    let col = c.iso==='KOR' ? KOR_COL : CCOL[c.c];
+    _col.set(col);
+    if (S.sel && S.sel !== c.c && S.sel !== c.iso && c.iso!=='KOR') _col.multiplyScalar(0.35); // 고른 대륙 외에는 어둡게
+    bars.setColorAt(i, _col);
+  });
+  bars.instanceColor.needsUpdate = true;
+}
+
+/* 이름표: 인구 상위 10개국 + 한국 */
+const nameLabels = C.slice(0,10).filter(c=>c.lat!=null).map(c=>{
+  const L = G.addLabel(c.lat, c.lon, `${c.n}`, {color:CCOL[c.c], cls:'small', r:1.1});
+  L.c = c; return L;
+});
+let korLabel = null;
+korLabel = G.addLabel(KOR.lat, KOR.lon, `대한민국 ${fmtPop(KOR.pop)} 명 (${KOR.rank}위)`, {color:KOR_COL, r:1.05});
+layoutBars(); colorBars();
+
+/* ---------- 대도시 점 ---------- */
+const cityGroup = new THREE.Group(); G.earthGroup.add(cityGroup); cityGroup.visible = false;
+const cityLabels = [];
+CITIES.forEach(c=>{
+  const isK = c.iso==='KOR';
+  const size = 0.006 + 0.012*Math.sqrt(c.pop/MAXC);
+  const g = G.addMarker(c.lat, c.lon, {color: isK?KOR_COL:CITY_COL, size, parent:cityGroup, data:{city:c}});
+  c.obj = g;
+  const L = G.addLabel(c.lat, c.lon, `${c.rank}. ${c.n}`, {color: isK?KOR_COL:'#fff', cls: c.rank<=10?'':'small', dx:8});
+  L.visible = false; cityLabels.push(L);
+});
+
+/* ---------- 범례 ---------- */
+document.getElementById('legend').innerHTML =
+  CONT.map(k=>`<span><span class="dot" style="background:${CCOL[k]}"></span>${k}</span>`).join('') +
+  `<span><span class="dot" style="background:${KOR_COL}"></span>대한민국</span>` +
+  `<span><span class="dot" style="background:${CITY_COL}"></span>대도시</span>`;
+
+/* ---------- 표: 상위 10개국 ---------- */
+function drawTop(){
+  const rows = C.slice(0,10).map(c=>`<tr class="click${c.iso===S.sel?' sel':''}" data-iso="${c.iso}" title="누르면 이 나라로 이동합니다">
+    <td class="n">${c.rank}</td><td><span class="dot" style="background:${CCOL[c.c]}"></span>${c.n}</td>
+    <td class="n">${fmtPop(c.pop)}</td><td class="n">${pct(c.pop,TOTAL)}%</td></tr>`).join('');
+  const kr = `<tr class="click kor${S.sel==='KOR'?' sel':''}" data-iso="KOR" title="누르면 한국으로 이동합니다"><td class="n">${KOR.rank}</td><td><span class="dot" style="background:${KOR_COL}"></span>대한민국</td><td class="n">${fmtPop(KOR.pop)}</td><td class="n">${pct(KOR.pop,TOTAL,2)}%</td></tr>`;
+  document.getElementById('topTbl').innerHTML = `<tr><th class="n">순위</th><th>나라</th><th class="n">인구(명)</th><th class="n">세계 비율</th></tr>${rows}<tr><td colspan="4" style="color:var(--sub);text-align:center">⋯</td></tr>${kr}`;
+}
+const top10 = C.slice(0,10).reduce((s,c)=>s+c.pop,0);
+const top10Asia = C.slice(0,10).filter(c=>c.c==='아시아').length;
+document.getElementById('korNote').innerHTML =
+  `상위 10개국 인구를 더하면 세계의 ${pct(top10,TOTAL)}%입니다. 상위 10개국 가운데 아시아 나라는 ${top10Asia}개입니다. 대한민국은 ${C.length}개 나라·지역 가운데 ${KOR.rank}위입니다.`;
+
+/* ---------- 표: 대륙별 ---------- */
+function drawCont(){
+  const maxS = Math.max(...CONT.map(k=>contSum[k]));
+  const order = CONT.slice().sort((a,b)=>contSum[b]-contSum[a]);
+  document.getElementById('contTbl').innerHTML = `<tr><th>대륙</th><th class="n">인구(명)</th><th class="n">비율</th><th></th></tr>` +
+    order.map(k=>`<tr class="click${S.sel===k?' sel':''}" data-cont="${k}" title="누르면 이 대륙으로 이동합니다"><td><span class="dot" style="background:${CCOL[k]}"></span>${k}</td>
+      <td class="n">${fmtPop(contSum[k])}</td><td class="n">${pct(contSum[k],TOTAL)}%</td>
+      <td class="b"><span class="bar" style="width:${(contSum[k]/maxS*86).toFixed(0)}px;background:${CCOL[k]}"></span></td></tr>`).join('');
+}
+document.getElementById('sumNote').innerHTML =
+  `${C.length}개 나라·지역의 ${D.year}년 인구를 더한 값 ${fmtPop(TOTAL)} 명을 100%로 계산했습니다. World Bank의 ‘세계’ 값(${fmtPop(D.worldWB)} 명)과 ${fmtPop(D.worldWB-TOTAL)} 명 차이가 나는데, 나라 목록에 따로 나오지 않는 지역이 있기 때문으로 보입니다 <span class="tag">확인 필요</span>. 대륙 나눔은 Natural Earth 분류를 따라 러시아는 유럽, 튀르키예·캅카스 나라는 아시아, 중앙아메리카·카리브해는 북아메리카에 넣었습니다.`;
+
+/* ---------- 표: 대도시 ---------- */
+function drawCities(){
+  document.getElementById('cityTbl').innerHTML = `<tr><th class="n">순위</th><th>도시</th><th>나라</th><th class="n">인구(명)</th></tr>` +
+    CITIES.map(c=>`<tr class="click${S.selCity===c.rank?' sel':''}" data-city="${c.rank}" title="누르면 이 도시로 이동합니다">
+      <td class="n">${c.rank}</td><td style="color:${c.iso==='KOR'?KOR_COL:'inherit'}">${c.n}</td>
+      <td style="color:var(--sub)">${(C.find(x=>x.iso===c.iso)||{n:c.country}).n}</td><td class="n">${fmtPop(c.pop)}</td></tr>`).join('');
+}
+drawTop(); drawCont(); drawCities();
+
+/* ---------- 시점 ---------- */
+const VIEWS = [
+  {k:'아시아', lat:28, lon:95, d:3.6}, {k:'유럽', lat:50, lon:18, d:3.2}, {k:'아프리카', lat:3, lon:20, d:3.4},
+  {k:'북아메리카', lat:40, lon:-98, d:3.4}, {k:'남아메리카', lat:-18, lon:-60, d:3.4}, {k:'오세아니아', lat:-25, lon:145, d:3.4},
+  {k:'한국', lat:37, lon:127.5, d:2.3}
+];
+document.getElementById('views').innerHTML = VIEWS.map(v=>`<button data-v="${v.k}">${v.k}</button>`).join('') + `<button data-v="전체">전체 보기</button>`;
+
+function stopSpin(){ S.spin=false; G.setSpin(false); document.getElementById('spin').classList.remove('on'); }
+function go(lat, lon, d){ stopSpin(); G.flyTo(lat, lon, d); }
+
+function selectCont(k){
+  S.sel = k; colorBars(); drawTop(); drawCont();
+  const v = VIEWS.find(x=>x.k===k); if (v) go(v.lat, v.lon, v.d);
+  const list = C.filter(c=>c.c===k);
+  const top3 = list.slice(0,3).map(c=>`${c.n} ${fmtPop(c.pop)}`).join(', ');
+  showInfo(`${k}의 인구`, `<p>${k}에는 ${list.length}개 나라·지역에 <b>${fmtPop(contSum[k])} 명</b>이 살고, 이는 세계의 <b>${pct(contSum[k],TOTAL)}%</b>입니다. 인구가 많은 나라는 ${top3} 명 순입니다.</p>
+    <p>${CONT_TXT[k]||''}</p>`);
+}
+/* 대륙별 관찰 안내(일반론: 원리 창 ②·③과 같은 출처) */
+const P = iso => { const c = C.find(x=>x.iso===iso); return c ? fmtPop(c.pop)+' 명' : '확인 필요'; };
+const CONT_TXT = {
+  '아시아':`큰 막대가 모인 중국·인도·인도네시아 둘레를 확대해 큰 강·평야·바닷가가 있는지 찾아보세요. 반대로 고비·타클라마칸 같은 사막과 티베트고원 쪽은 막대와 대도시 점이 어떤가요?`,
+  '아프리카':`사하라 사막에 걸친 나라들과 나이지리아(${P('NGA')})·에티오피아(${P('ETH')})·이집트(${P('EGY')})를 비교해 보세요. 밤 지구로 바꾸면 막대 높이에 비해 어두운 곳이 있는지도 살펴보세요.`,
+  '유럽':`나라는 작아도 막대가 촘촘합니다. 러시아는 땅이 아주 넓지만 인구는 ${P('RUS')}입니다. 북쪽의 추운 땅을 확대해 보세요.`,
+  '북아메리카':`캐나다는 땅이 아주 넓지만 인구는 ${P('CAN')}으로 미국(${P('USA')})보다 훨씬 적습니다. 캐나다 북부와 그린란드는 어떤 환경일까요?`,
+  '남아메리카':`아마존 열대 우림과 안데스산맥 쪽을 확대해 보세요. 대도시 점(상파울루·부에노스아이레스 등)은 대륙 안쪽과 바닷가 중 어디에 많나요?`,
+  '오세아니아':`오스트레일리아는 땅이 넓지만 인구는 ${P('AUS')}입니다. 대륙 안쪽의 땅 색을 보고 어떤 환경인지 생각해 보세요. 막대는 나라 가운데 한 점에 세웠으므로 실제로 사람이 사는 곳과 다를 수 있습니다.`
+};
+
+function selectCountry(iso){
+  const c = C.find(x=>x.iso===iso); if (!c) return;
+  S.sel = iso; colorBars(); drawTop(); drawCont();
+  if (c.lat!=null) go(c.lat, c.lon, iso==='KOR'?2.3:3.0);
+  if (iso==='KOR') return showKorea();
+  showInfo(`${c.rank}위 ${c.n}`, `<p>${D.year}년 인구 <b>${fmtPop(c.pop)} 명</b>, 세계의 <b>${pct(c.pop,TOTAL)}%</b>입니다(${c.c}).</p>
+    <p>대한민국(${fmtPop(KOR.pop)} 명)의 약 <b>${(c.pop/KOR.pop).toFixed(1)}배</b>입니다.</p>`);
+}
+function showKorea(){
+  const ratio = (KOR.pop/PRK.pop).toFixed(1);
+  showInfo('대한민국', `<p>${D.year}년 인구 <b>${fmtPop(KOR.pop)} 명</b>으로 ${C.length}개 나라·지역 가운데 <b>${KOR.rank}위</b>, 세계의 ${pct(KOR.pop,TOTAL,2)}%입니다.</p>
+    <p>UN 2025 기준으로 <b>서울</b>(격자 기준 도시)은 ${fmtPop(SEOUL.pop)} 명으로 세계 ${SEOUL.rank}위 도시입니다. 우리나라 인구의 약 ${pct(SEOUL.pop,KOR.pop,0)}%에 해당하는데, 서울특별시 행정 구역만이 아니라 격자 기준으로 이어진 주변 시가지까지 한 도시로 세었기 때문입니다.</p>
+    <p>북한 인구(${fmtPop(PRK.pop)} 명)는 남한의 약 1/${ratio}입니다. <b>밤 지구</b>로 바꿔 두 지역의 불빛을 비교해 보세요.</p>`);
+}
+
+/* ---------- 낮/밤 ---------- */
+const SUN0 = G.sun.intensity, AMB0 = G.ambient.intensity, NL0 = 1.3;
+function setNight(on){
+  S.night = on;
+  document.getElementById('dayBtn').classList.toggle('on', !on);
+  document.getElementById('nightBtn').classList.toggle('on', on);
+  if (on){
+    G.sun.intensity = 0.35; G.ambient.intensity = 0.06;
+    G.clouds.visible = false;
+  } else {
+    G.setSubsolar(null);
+    G.sun.intensity = SUN0; G.ambient.intensity = AMB0;
+    G.clouds.visible = S.clouds;
+  }
+  applyLights();
+  document.getElementById('modeLbl').textContent = on
+    ? '🌙 밤 지구: 보이는 쪽 전체를 밤으로 만들었습니다(실제로는 지구 절반만 밤).'
+    : '☀️ 낮 지구: 햇빛이 화면 오른쪽 앞에서 비춥니다. 뒤쪽 가장자리는 밤입니다.';
+}
+function applyLights(){ G.setNightLights((S.night ? 2.4 : NL0) * S.lk); }
+/* 밤 모드: 태양 직하점을 화면 정면의 정반대(지구 뒤쪽)에 둔다 → 보이는 반구 전체가 밤 */
+G.onFrame(dt=>{
+  if (S.night){ const c = G.center(); G.setSubsolar(-c.lat, c.lon+180); }
+  if (S.alt){ S.altT += dt; if (S.altT > 3){ S.altT = 0; setNight(!S.night); } }
+});
+
+/* ---------- 설명 패널 ---------- */
+const infoEl = document.getElementById('info');
+const SRC = `<p class="src">출처: 나라 인구 World Bank WDI ‘SP.POP.TOTL’ ${D.year}년 값(api.worldbank.org) · 막대 위치 Natural Earth 1:50m 나라 표시점(LABEL_X/Y) · 대도시 UN DESA World Urbanization Prospects 2025, File 18(population.un.org/wup) · 막대는 나라 전체 인구를 한 점에 세운 <b>모식도</b>입니다.</p>`;
+function showInfo(t, body){ infoEl.innerHTML = `<h3>${t}</h3>${body}${SRC}`; }
+function showOverview(){
+  const asia = contSum['아시아'];
+  showInfo(`세계 인구 ${fmtPop(TOTAL)} 명은 어디에 살까?`, `<p>막대 높이는 나라 인구에 비례합니다(${D.year}년). 가장 높은 막대는 ${C[0].n}(${fmtPop(C[0].pop)} 명)이고, 아시아에만 세계 인구의 <b>${pct(asia,TOTAL)}%</b>가 삽니다.</p>
+    <p><b>관찰 질문</b> 막대가 빽빽한 지역과 텅 빈 지역을 찾아보세요. 텅 빈 곳은 사막·극지·높은 산·열대 우림 가운데 어디에 해당할까요?</p>`);
+}
+function showNightInfo(){
+  showInfo('밤 지구: 불빛은 어디에 많을까?', `<p>지구의 보이는 쪽 전체를 밤으로 만들어 불빛만 보이게 했습니다. 불빛은 사람이 많이 사는 곳을 꽤 잘 보여 주지만, <b>전기를 많이 쓰는 곳</b>일수록 더 밝습니다.</p>
+    <p>한반도에서 남한(${fmtPop(KOR.pop)} 명)은 환하지만 북한(${fmtPop(PRK.pop)} 명)은 거의 어둡습니다. 2023년 전기를 쓰지 못한 약 6억 6,600만 명 가운데 85%가 사하라 이남 아프리카에 삽니다.</p>
+    <p><b>관찰 질문</b> 인구 막대를 켠 채로 아프리카·남아시아를 보며, 막대는 높은데 어두운 곳을 찾아보세요.</p>
+    <p class="src">출처: NASA Earth Observatory ‘Korea and the Yellow Sea’(2012), World Bank 보도자료 ‘Tracking SDG 7: The Energy Progress Report 2025’(2025.6.25). 밤 불빛 질감은 NASA 영상 기반 three.js 예제 이미지이며 촬영 연도 <span class="tag">확인 필요</span>.</p>`);
+}
+function showCityInfo(){
+  showInfo(`대도시 상위 ${CITIES.length}곳 (UN, ${D.cityYear}년)`, `<p>흰 점이 클수록 인구가 많은 도시입니다. 1위는 ${CITIES[0].n}(${fmtPop(CITIES[0].pop)} 명), 2위 ${CITIES[1].n}, 3위 ${CITIES[2].n}이고, 서울은 ${SEOUL.rank}위입니다. ${CITIES.length}곳 가운데 <b>${CITIES.filter(c=>(C.find(x=>x.iso===c.iso)||{}).c==='아시아').length}곳</b>이 아시아에 있습니다.</p>
+    <p>여기서 ‘도시’는 1km² 격자에 1,500명 이상이 살고 이어진 인구가 5만 명 이상인 곳입니다. 행정 구역으로 세는 자료와는 숫자·순위가 다릅니다.</p>`);
+}
+
+/* ---------- 조작 연결 ---------- */
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{
+  const k = b.dataset.t; S[k] = !S[k]; b.classList.toggle('on', S[k]); applyShow();
+  if (k==='cities' && S.cities) showCityInfo();
+});
+function applyShow(){
+  bars.visible = S.bars;
+  nameLabels.forEach(L=>L.visible = S.bars && S.names);
+  korLabel.visible = S.bars || S.cities;
+  cityGroup.visible = S.cities; cityLabels.forEach(L=>L.visible = S.cities);
+  G.clouds.visible = S.clouds && !S.night;
+}
+document.getElementById('spin').onclick = e=>{ S.spin=!S.spin; G.setSpin(S.spin); e.target.classList.toggle('on', S.spin); };
+const hEl = document.getElementById('hScale');
+hEl.oninput = ()=>{ S.hk = +hEl.value; document.getElementById('hVal').textContent = '×'+S.hk.toFixed(1); layoutBars(); };
+const lEl = document.getElementById('lScale');
+lEl.oninput = ()=>{ S.lk = +lEl.value; document.getElementById('lVal').textContent = '×'+S.lk.toFixed(1); applyLights(); };
+const altBtn = document.getElementById('altBtn');
+function stopAlt(){ S.alt=false; altBtn.classList.remove('on'); altBtn.textContent='▶ 번갈아 보기'; }
+document.getElementById('dayBtn').onclick = ()=>{ stopAlt(); setNight(false); showOverview(); };
+document.getElementById('nightBtn').onclick = ()=>{ stopAlt(); setNight(true); showNightInfo(); };
+altBtn.onclick = ()=>{ S.alt=!S.alt; S.altT=0; altBtn.classList.toggle('on', S.alt); altBtn.textContent = S.alt?'■ 멈춤':'▶ 번갈아 보기'; if (S.alt) showNightInfo(); };
+document.getElementById('views').onclick = e=>{
+  const b = e.target.closest('[data-v]'); if (!b) return;
+  const k = b.dataset.v;
+  if (k==='전체'){ S.sel=null; colorBars(); drawTop(); drawCont(); G.setDist(4.2); showOverview(); return; }
+  if (k==='한국') return selectCountry('KOR');
+  selectCont(k);
+};
+document.getElementById('topTbl').onclick = e=>{ const tr=e.target.closest('tr[data-iso]'); if (tr) selectCountry(tr.dataset.iso); };
+document.getElementById('contTbl').onclick = e=>{ const tr=e.target.closest('tr[data-cont]'); if (tr) selectCont(tr.dataset.cont); };
+document.getElementById('cityTbl').onclick = e=>{
+  const tr=e.target.closest('tr[data-city]'); if (!tr) return;
+  const c = CITIES.find(x=>x.rank===+tr.dataset.city);
+  if (!S.cities){ S.cities=true; document.querySelector('[data-t=cities]').classList.add('on'); applyShow(); }
+  S.selCity = c.rank; drawCities();
+  go(c.lat, c.lon, 2.4);
+  showInfo(`${c.rank}위 ${c.n} (${(C.find(x=>x.iso===c.iso)||{n:c.country}).n})`,
+    `<p>UN 2025 기준 도시 인구 <b>${fmtPop(c.pop)} 명</b>입니다.${c.cap?' 수도입니다.':''}</p>
+     <p>주변 지형을 확대해 보세요. 큰 강, 평야, 바닷가 가운데 어떤 조건이 있나요?</p>`);
+};
+
+/* ---------- 마우스 올리면 정보 ---------- */
+const tip = document.getElementById('tip'), ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+G.onHover(e=>{
+  mouse.set(e.clientX/innerWidth*2-1, -(e.clientY/innerHeight)*2+1);
+  ray.setFromCamera(mouse, G.camera);
+  const objs = [G.earth]; if (S.bars) objs.push(bars); if (S.cities) objs.push(cityGroup);
+  const h = ray.intersectObjects(objs, true)[0];
+  let html = '';
+  if (h && h.object===bars && h.instanceId!=null){
+    const c = barC[h.instanceId];
+    html = `<b>${c.n}</b> (${c.c})<br>${D.year}년 인구 ${fmtPop(c.pop)} 명 · ${c.rank}위<br>세계의 ${pct(c.pop,TOTAL,2)}%`;
+  } else if (h && h.object.userData && h.object.userData.city){
+    const c = h.object.userData.city;
+    html = `<b>${c.rank}. ${c.n}</b><br>UN ${D.cityYear} 도시 인구 ${fmtPop(c.pop)} 명`;
+  }
+  if (html){ tip.innerHTML=html; tip.style.left=e.clientX+14+'px'; tip.style.top=e.clientY+12+'px'; tip.style.display='block'; }
+  else tip.style.display='none';
+});
+
+/* ---------- 원리 창 ---------- */
+document.getElementById('mStep1').innerHTML =
+  `${D.year}년 세계 인구 ${fmtPop(TOTAL)} 명 가운데 아시아에 <b>${pct(contSum['아시아'],TOTAL)}%</b>, 아프리카에 ${pct(contSum['아프리카'],TOTAL)}%, 유럽에 ${pct(contSum['유럽'],TOTAL)}%가 살고, 오세아니아는 ${pct(contSum['오세아니아'],TOTAL)}%뿐입니다(World Bank 자료로 계산). 인구 1·2위인 ${C[0].n}·${C[1].n} 두 나라만 더해도 세계의 ${pct(C[0].pop+C[1].pop,TOTAL)}%입니다.`;
+document.getElementById('mTop1').textContent = `${CITIES[0].n}(${fmtPop(CITIES[0].pop)} 명), 2위 ${CITIES[1].n}(${fmtPop(CITIES[1].pop)} 명), 3위 ${CITIES[2].n}(${fmtPop(CITIES[2].pop)} 명)`;
+document.getElementById('mSeoul').innerHTML = `서울 ${fmtPop(SEOUL.pop)} 명, 세계 ${SEOUL.rank}위. 1km² 격자로 이어진 시가지를 한 도시로 묶어, 서울특별시 행정 구역보다 넓은 범위가 들어갑니다.`;
+document.getElementById('mMega').textContent = D.megaN;
+document.getElementById('mKorea').textContent = `${D.year}년 남한 인구는 ${fmtPop(KOR.pop)} 명, 북한은 ${fmtPop(PRK.pop)} 명으로 남한이 약 ${(KOR.pop/PRK.pop).toFixed(1)}배입니다(World Bank).`;
+
+const modal = document.getElementById('modal');
+const closeM = ()=>modal.classList.remove('open');
+document.getElementById('why').onclick = ()=>modal.classList.add('open');
+document.getElementById('mclose').onclick = closeM;
+modal.addEventListener('click', e=>{ if (e.target===modal) closeM(); });
+addEventListener('keydown', e=>{ if (e.key==='Escape') closeM(); });
+document.getElementById('mNightKorea').onclick = ()=>{ closeM(); stopAlt(); setNight(true); S.sel='KOR'; colorBars(); drawTop(); go(38.5, 127.3, 2.0); showNightInfo(); };
+document.getElementById('mAfrica').onclick = ()=>{ closeM(); stopAlt(); S.alt=true; S.altT=0; altBtn.classList.add('on'); altBtn.textContent='■ 멈춤';
+  if (!S.bars){ S.bars=true; document.querySelector('[data-t=bars]').classList.add('on'); applyShow(); }
+  selectCont('아프리카'); };
+document.getElementById('mCities').onclick = ()=>{ closeM(); if (!S.cities){ S.cities=true; document.querySelector('[data-t=cities]').classList.add('on'); applyShow(); } go(25, 100, 3.4); showCityInfo(); };
+
+/* ---------- 시작 ---------- */
+setNight(false); applyShow(); showOverview();
+</script>
+</body>
+</html>

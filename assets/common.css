@@ -1,0 +1,68 @@
+/* 지구본 인터랙션 공통 스타일 */
+:root{--bg:#04070f;--panel:rgba(10,18,34,.84);--line:rgba(140,180,255,.25);--tx:#e8f0ff;--sub:#9fb4d8;--ac:#5cc8ff;--warn:#ffb347;--good:#6be39a}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow:hidden}
+#gl{position:fixed;left:0;top:0;width:100vw;height:100vh;cursor:grab;touch-action:none}
+#gl:active{cursor:grabbing}
+a{color:var(--ac)}
+
+/* 패널 */
+.panel{z-index:5;position:fixed;background:var(--panel);border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(8px);padding:12px 14px}
+.panel h2{font-size:13px;margin:12px 0 6px;color:var(--ac)}
+.panel h2:first-child{margin-top:0}
+.row{display:flex;flex-wrap:wrap;gap:6px}
+button,.btn{background:rgba(255,255,255,.07);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font:inherit;font-size:12px;cursor:pointer;text-decoration:none;display:inline-block}
+button:hover,.btn:hover{background:rgba(92,200,255,.2)}
+button.on{background:rgba(92,200,255,.35);border-color:var(--ac)}
+button.primary{background:rgba(92,200,255,.3);border-color:var(--ac);font-weight:700}
+input[type=range]{width:100%;accent-color:var(--ac)}
+select{background:#0c1830;color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:4px 6px;font:inherit;font-size:12px}
+.note{font-size:10.5px;color:var(--sub);margin-top:4px;line-height:1.45}
+.big{font-size:22px;font-weight:700}
+table.t{width:100%;border-collapse:collapse;font-size:12px}
+table.t td,table.t th{padding:3px 2px;text-align:left}
+table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums}
+table.t tr.click{cursor:pointer}
+table.t tr.click:hover td{background:rgba(92,200,255,.15)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;border:1px solid #000;vertical-align:-1px}
+.tag{display:inline-block;font-size:11px;background:#ffb347;color:#222;border-radius:4px;padding:0 5px;margin-left:4px;font-weight:700}
+
+/* 배치: 왼쪽 위 제목, 오른쪽 조작판, 왼쪽 아래 설명 */
+#title{top:12px;left:12px;max-width:360px}
+#title h1{margin:0 0 4px;font-size:18px}
+#title p{margin:0;font-size:12px;color:var(--sub);line-height:1.5}
+#title .home{display:inline-block;margin-bottom:6px;font-size:12px;color:var(--sub);text-decoration:none}
+#title .home:hover{color:var(--ac)}
+#ctrl{top:12px;right:12px;width:320px;max-height:calc(100vh - 24px);overflow:auto}
+#info{left:12px;bottom:12px;width:min(420px,calc(100vw - 360px));max-height:44vh;overflow:auto}
+#info h3{margin:0 0 6px;font-size:14px}
+#info p{margin:0 0 6px;font-size:12.5px;line-height:1.6}
+#info .src{font-size:11px;color:var(--sub);margin:0}
+
+/* 지구본 이름표 */
+.g-labels{position:fixed;inset:0;pointer-events:none;z-index:2}
+.g-label{position:fixed;left:0;top:0;pointer-events:none;font-size:12px;font-weight:700;color:#fff;white-space:nowrap;
+  text-shadow:0 0 3px #000,0 0 3px #000,0 1px 2px #000}
+.g-label.small{font-size:10.5px;font-weight:400}
+.g-label.big{font-size:14px}
+
+#tip{position:fixed;pointer-events:none;background:rgba(0,0,0,.8);padding:4px 8px;border-radius:6px;font-size:12px;display:none;z-index:30;line-height:1.45}
+
+/* 원리 설명 창 */
+.modal{position:fixed;inset:0;background:rgba(2,6,14,.72);display:none;align-items:center;justify-content:center;z-index:20;padding:14px}
+.modal.open{display:flex}
+.mbox{background:#0c1830;border:1px solid var(--line);border-radius:14px;width:min(760px,100%);max-height:92vh;overflow:auto;padding:18px 22px;line-height:1.65}
+.mbox h2{margin:0 0 4px;font-size:20px}
+.mbox .lead{color:var(--sub);font-size:13px;margin:0 0 12px}
+.mbox .close{float:right}
+.step{border-left:4px solid var(--ac);background:rgba(255,255,255,.05);border-radius:0 10px 10px 0;padding:10px 14px;margin:10px 0}
+.step h3{margin:0 0 4px;font-size:15px;color:var(--ac)}
+.step p,.step li{margin:3px 0;font-size:13.5px}
+.step ul{margin:4px 0;padding-left:20px}
+.quiz{background:rgba(255,255,255,.05);border-radius:10px;padding:10px 14px;margin-top:10px;font-size:13px}
+
+@media(max-width:820px){
+  #ctrl{width:250px}
+  #title{display:none}
+  #info{width:calc(100vw - 24px);max-height:30vh}
+}

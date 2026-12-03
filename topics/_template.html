@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>주제 이름</title>
+<link rel="stylesheet" href="../assets/common.css">
+<style>/* 이 주제에만 필요한 스타일 */</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div class="panel" id="title">
+  <a class="home" href="../index.html">← 처음 화면</a>
+  <h1>주제 이름</h1>
+  <p>지구본을 끌어서 돌리고, 휠로 확대·축소합니다. (이 주제에서 할 일 한두 문장)</p>
+  <button class="primary" id="why" style="margin-top:8px;width:100%">📘 원리 알아보기</button>
+</div>
+
+<div class="panel" id="ctrl">
+  <h2>① 조작</h2>
+  <div class="row"><button class="on">예시</button></div>
+</div>
+
+<div class="panel" id="info"><h3>설명 제목</h3><p>설명</p><p class="src">출처: </p></div>
+
+<div class="modal" id="modal"><div class="mbox">
+  <button class="close" id="mclose">✕ 닫기</button>
+  <h2>원리 제목</h2>
+  <p class="lead">차례대로 읽고 지구본에서 확인해 보세요.</p>
+  <div class="step"><h3>① …</h3><p>…</p></div>
+  <div class="quiz"><b>생각해 보기</b><br>1. …</div>
+  <p class="note">참고: …</p>
+</div></div>
+<div id="tip"></div>
+
+<script src="../assets/three.min.js"></script>
+<script src="../assets/textures.js"></script>
+<script src="../assets/globe.js"></script>
+<!-- 필요하면 <script src="../data/xxx.js"></script> -->
+<script>
+const G = Globe.create({ start:{lat:30, lon:127} });
+G.addMarker(37.6, 127, {color:'#ff3b5c'});
+G.addLabel(37.6, 127, '서울', {color:'#ff3b5c'});
+
+const modal = document.getElementById('modal');
+document.getElementById('why').onclick = () => modal.classList.add('open');
+document.getElementById('mclose').onclick = () => modal.classList.remove('open');
+modal.addEventListener('click', e => { if (e.target === modal) modal.classList.remove('open'); });
+addEventListener('keydown', e => { if (e.key === 'Escape') modal.classList.remove('open'); });
+</script>
+</body>
+</html>

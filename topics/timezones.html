@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>시차와 날짜변경선</title>
+<link rel="stylesheet" href="../assets/common.css">
+<style>
+#clock{background:rgba(255,255,255,.05);border-radius:10px;padding:8px 10px;margin-bottom:6px}
+#clock .utc{font-size:12px;color:var(--sub)}
+#clock .seoul{font-size:20px;font-weight:700;color:#ff3b5c}
+#tline{display:flex;gap:6px;align-items:center;margin:6px 0 2px}
+#tline input[type=date]{background:#0c1830;color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:3px 5px;font:inherit;font-size:12px}
+.ticks{display:flex;justify-content:space-between;font-size:10px;color:var(--sub)}
+#dl{text-align:center;background:rgba(255,210,63,.08);border:1px solid rgba(255,210,63,.45);border-radius:10px;padding:8px 6px}
+#dl .big{font-size:21px;color:#ffd23f}
+#dl .bar{display:inline-block;width:3px;height:22px;background:#ffd23f;vertical-align:-4px;margin:0 8px}
+#dl .cap{display:flex;justify-content:space-around;font-size:10.5px;color:var(--sub)}
+#cities td{padding:3px 2px}
+#cities td.tm{font-variant-numeric:tabular-nums;white-space:nowrap}
+#cities td.off{font-size:11px;color:var(--sub);text-align:right;white-space:nowrap}
+.dst{font-size:9.5px;background:#ffb347;color:#222;border-radius:3px;padding:0 3px;margin-left:3px}
+#calc select{max-width:120px}
+#calc .res{margin-top:6px;font-size:12.5px;line-height:1.55;background:rgba(255,255,255,.05);border-radius:8px;padding:7px 9px}
+#calc .res b{color:#ffd23f}
+.legend{display:flex;flex-wrap:wrap;gap:8px;font-size:11px;color:var(--sub);margin-top:4px}
+.legend span i{display:inline-block;width:12px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.g-label.dlbig{font-size:19px;font-weight:700;color:#ffd23f}
+.g-label.mer{font-size:11px;font-weight:700}
+.mbox details{margin-top:6px;font-size:12.5px;color:var(--sub)}
+.mbox details summary{cursor:pointer;color:var(--ac)}
+.mbox .calc{background:rgba(255,210,63,.08);border-radius:8px;padding:6px 10px;margin:6px 0;font-size:13px}
+@media(max-width:820px){#dl .big{font-size:17px}#clock .seoul{font-size:16px}}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div class="panel" id="title">
+  <a class="home" href="../index.html">← 처음 화면</a>
+  <h1>시차와 날짜변경선</h1>
+  <p>지구본을 끌어서 돌리고, 휠로 확대·축소합니다. 오른쪽에서 세계 표준시 시각을 바꾸면 낮과 밤의 경계가 움직이고, 도시마다 현지 날짜·시각이 바뀝니다. 경도 15°마다 1시간씩 달라지는 이론상 시간대와 실제 시간대를 비교해 보세요.</p>
+  <button class="primary" id="why" style="margin-top:8px;width:100%">📘 원리 알아보기</button>
+</div>
+
+<div class="panel" id="ctrl">
+  <h2>① 세계 표준시(UTC) 시각</h2>
+  <div id="clock"><div class="utc" id="utcTxt"></div><div class="seoul" id="seoulTxt"></div></div>
+  <div id="tline"><input type="date" id="date"><span style="font-size:11px;color:var(--sub)">UTC 날짜</span></div>
+  <input type="range" id="slider" min="0" max="1439" step="1">
+  <div class="ticks"><span>0시</span><span>6시</span><span>12시</span><span>18시</span><span>24시</span></div>
+  <div class="row" style="margin-top:6px">
+    <button id="now">⏱ 지금 시각</button>
+    <button id="play">▶ 재생</button>
+    <select id="speed" title="재생 빠르기">
+      <option value="10">1초에 10분</option>
+      <option value="60" selected>1초에 1시간</option>
+      <option value="180">1초에 3시간</option>
+    </select>
+  </div>
+
+  <h2>② 날짜변경선 양쪽의 날짜</h2>
+  <div id="dl"><div class="big" id="dlTxt"></div><div class="cap"><span>선의 서쪽(UTC+12)</span><span>선의 동쪽(UTC−12)</span></div></div>
+  <div class="note">180° 경선 바로 양쪽을 이론상 시간대(UTC+12, UTC−12)로 계산했습니다. 두 곳은 시각은 같고 날짜만 하루 다릅니다.</div>
+
+  <h2>③ 보이는 것 고르기</h2>
+  <div class="row">
+    <button class="on" data-t="theory">이론상 시간대 띠</button>
+    <button data-t="real">실제 시간대</button>
+    <button class="on" data-t="idl">날짜변경선</button>
+    <button class="on" data-t="sun">낮과 밤</button>
+    <button data-t="noon">정오·자정 경선</button>
+    <button data-t="mer">기준 경선</button>
+    <button class="on" data-t="city">도시 이름표</button>
+  </div>
+  <div class="legend" id="legend">
+    <span><i style="background:#4fa3ff"></i>짝수 시간대</span>
+    <span><i style="background:#ffd166"></i>홀수 시간대</span>
+    <span><i style="background:#ff6ec7"></i>30분·45분 시간대(실제)</span>
+  </div>
+
+  <h2>④ 시점 바꾸기</h2>
+  <div class="row">
+    <button data-v="prime">본초 자오선</button>
+    <button data-v="idl">날짜변경선</button>
+    <button data-v="korea">한반도</button>
+    <button data-v="samoa">사모아</button>
+    <button data-v="china">중국</button>
+    <button id="spin">자동 회전</button>
+  </div>
+
+  <h2>⑤ 도시의 현지 날짜·시각 <span style="font-weight:400;color:var(--sub);font-size:11px">· 행을 누르면 이동</span></h2>
+  <table class="t" id="cities"></table>
+  <div class="note">현지 시각은 브라우저의 IANA 시간대 자료(Intl.DateTimeFormat)로 계산해 서머타임(일광 절약 시간)도 자동으로 반영됩니다. ☀/🌙는 그 시각 태양이 지평선 위/아래인지입니다.</div>
+
+  <h2>⑥ 시차 계산기</h2>
+  <div id="calc">
+    <div class="row" style="align-items:center">
+      <select id="ca"></select><span style="font-size:12px">↔</span><select id="cb"></select>
+    </div>
+    <div class="row" style="align-items:center;margin-top:6px;font-size:12px">
+      <span id="caName"></span>이(가)
+      <select id="ch"></select>시일 때로 맞추기
+    </div>
+    <div class="res" id="cres"></div>
+  </div>
+</div>
+
+<div class="panel" id="info"></div>
+
+<div class="modal" id="modal"><div class="mbox">
+  <button class="close" id="mclose">✕ 닫기</button>
+  <h2>시각은 왜 곳마다 다를까?</h2>
+  <p class="lead">차례대로 읽고 지구본에서 확인해 보세요.</p>
+
+  <div class="step"><h3>① 자전과 시간</h3>
+  <p>지구는 서쪽에서 동쪽으로 돌고(자전), 해를 기준으로 하루에 한 바퀴 돕니다. 한 바퀴는 360°이고 하루는 24시간이므로</p>
+  <div class="calc">360° ÷ 24시간 = <b>1시간에 15°</b> &nbsp;→&nbsp; 경도 1°마다 4분</div>
+  <p>그래서 해가 가장 높이 뜨는 때(남중, 정오)는 동쪽에 있는 곳부터 먼저 옵니다. <b>동쪽으로 갈수록 시각이 빠릅니다.</b> 지구본에서 ▶재생을 누르면 낮과 밤의 경계가 동쪽에서 서쪽으로 지나가는 것을 볼 수 있습니다.</p></div>
+
+  <div class="step"><h3>② 기준이 되는 선: 본초 자오선</h3>
+  <p>경도를 재려면 0°가 필요합니다. 1884년 미국 워싱턴에서 열린 국제 자오선 회의에서 영국 런던 <b>그리니치 천문대</b>를 지나는 경선을 경도 0°, 곧 <b>본초 자오선</b>으로 정했습니다. 오늘날 세계 시각의 기준은 이 선을 바탕으로 한 <b>세계 표준시(UTC)</b>이고, 나라마다 "UTC보다 몇 시간 빠른가(+), 느린가(−)"로 시각을 정합니다.</p></div>
+
+  <div class="step"><h3>③ 경도로 시차 계산하기</h3>
+  <p>두 곳의 <b>표준 경선</b>(시각의 기준이 되는 경선) 차이를 15로 나누면 시차가 나옵니다.</p>
+  <div class="calc">우리나라 표준 경선 동경 135° − 영국 0° = 135° → 135 ÷ 15 = <b>9시간</b> (우리나라가 9시간 빠름, UTC+9)</div>
+  <ul>
+    <li>동쪽에 있는 곳의 시각 = 서쪽 시각 <b>+</b> 시차</li>
+    <li>서쪽에 있는 곳의 시각 = 동쪽 시각 <b>−</b> 시차</li>
+    <li>동경과 서경에 나뉘어 있으면 두 경도를 <b>더한</b> 뒤 15로 나눕니다. (예: 동경 135°와 서경 75° → 210° → 14시간)</li>
+  </ul></div>
+
+  <div class="step"><h3>④ 우리나라 표준시와 서울의 실제 경도</h3>
+  <p>「표준시에 관한 법률」은 우리나라 표준시를 <b>동경 135°</b> 자오선 기준으로 정합니다(UTC+9). 그런데 서울(시청)은 동경 약 127°(126°58′)에 있습니다.</p>
+  <div class="calc">(135° − 127°) × 4분 ≈ <b>약 32분</b> → 서울에서 해가 가장 높이 뜨는 때는 시계로 낮 12시가 아니라 12시 30분 무렵입니다(계절에 따라 조금씩 달라짐).</div>
+  <p>우리나라는 1961년부터 동경 135°를 표준 경선으로 쓰고 있고, 그 전에는 동경 127.5°를 쓴 때도 있었습니다.</p></div>
+
+  <div class="step"><h3>⑤ 실제 시간대는 왜 구불구불할까?</h3>
+  <p>이론대로라면 시간대는 경도 15°마다 곧게 나뉘지만, 실제로는 <b>나라와 지역의 경계</b>를 따라 정합니다. 한 나라 안에서 시각이 달라지면 불편하기 때문입니다.</p>
+  <ul>
+    <li><b>중국</b>: 동서로 약 4,800 km, 경도로 60° 넘게 펼쳐져 이론상 다섯 시간대(UTC+5~+9)에 걸치지만, 1949년부터 나라 전체가 <b>베이징 시간(UTC+8)</b> 하나를 씁니다. 그래서 서쪽 카슈가르에서는 해가 가장 높이 뜨는 때가 오후 3시 넘어서일 때도 있습니다. 신장 지역에서는 2시간 늦은 비공식 '신장 시간'을 쓰기도 합니다.</li>
+    <li>인도(UTC+5:30), 네팔(UTC+5:45)처럼 30분·45분 단위 시간대를 쓰는 곳도 있습니다. '실제 시간대'를 켜면 분홍색으로 보입니다.</li>
+    <li>여름에 시계를 1시간 앞당기는 <b>서머타임(일광 절약 시간)</b>을 쓰는 나라도 있습니다. 표에 '서머' 표시가 붙은 도시가 그렇습니다.</li>
+  </ul></div>
+
+  <div class="step"><h3>⑥ 날짜변경선: 날짜를 하루 더하거나 빼는 선</h3>
+  <p>지구를 동쪽으로 돌면 15°마다 1시간씩 빨라져서, 한 바퀴를 돌면 24시간, 곧 하루가 어긋납니다. 이 어긋남을 맞추려고 대체로 <b>180° 경선</b>을 따라 <b>날짜변경선</b>을 둡니다. 선의 서쪽(아시아·오세아니아 쪽)이 동쪽(아메리카 쪽)보다 하루 빠릅니다.</p>
+  <div class="calc">서쪽 → 동쪽으로 넘으면(예: 한국 → 미국 하와이) 날짜를 <b>하루 뺍니다</b>.<br>동쪽 → 서쪽으로 넘으면(예: 미국 → 한국) 날짜를 <b>하루 더합니다</b>.</div>
+  <p>날짜변경선은 국제법으로 정한 선이 아니라, 그 근처 나라들이 각자 어느 날짜를 쓸지 정해서 생긴 선입니다. 그래서 섬나라 사이로 구불구불합니다.</p>
+  <ul>
+    <li><b>키리바시</b>: 섬들이 날짜변경선 양쪽에 흩어져 있어 나라 안에서 날짜가 달랐습니다. 1994년 말~1995년 초에 동쪽 섬들의 날짜를 바꿔 나라 전체가 선의 같은 쪽이 되었고, 이 때문에 날짜변경선이 서경 150° 근처까지 동쪽으로 튀어나왔습니다. 건너뛴 날이 1994년 12월 31일인지 1995년 1월 1일인지는 자료마다 다릅니다<span class="tag">확인 필요</span>.</li>
+    <li><b>사모아</b>: 주요 무역 상대인 오스트레일리아·뉴질랜드와 날짜를 맞추려고 2011년 날짜변경선의 서쪽으로 옮겼습니다. 그래서 <b>2011년 12월 29일(목) 다음 날이 12월 31일(토)</b>이 되었고, 사모아 달력에는 12월 30일이 없습니다(이웃 토켈라우도 함께). 바로 옆 미국령 사모아(파고파고)는 옮기지 않아서, 지금은 두 곳의 시각은 거의 같은데 날짜가 하루 다릅니다. 표에서 확인해 보세요.</li>
+  </ul></div>
+
+  <div class="step"><h3>⑦ 세계 일주와 사라진(생긴) 하루</h3>
+  <ul>
+    <li>마젤란 탐험대는 서쪽으로 돌아 처음으로 세계를 한 바퀴 돈 뒤, 날짜를 꼼꼼히 셌는데도 고향의 날짜가 자기들 기록보다 <b>하루 더 지나 있는</b> 것을 알았습니다.</li>
+    <li>쥘 베른의 소설 『80일간의 세계 일주』의 주인공 필리어스 포그는 반대로 <b>동쪽</b>으로 돌았습니다. 그래서 실제로 지난 날은 자기가 센 것보다 <b>하루 적었습니다</b>.</li>
+  </ul>
+  <p>지구본에서 날짜변경선을 동쪽으로 넘어가 보며, 왜 그런지 설명해 보세요.</p></div>
+
+  <div class="quiz"><b>생각해 보기</b><br>
+  1. 지구가 1시간에 몇 도 도는지 계산해 보세요.
+  <details><summary>정답 보기</summary>360° ÷ 24 = 15°. 그래서 경도 15°마다 1시간, 1°마다 4분 차이가 납니다.</details>
+  2. 서울(표준 경선 동경 135°)이 12월 3일 오전 10시일 때, 영국 런던(0°)은 몇 시일까요?
+  <details><summary>정답 보기</summary>135 ÷ 15 = 9시간. 런던이 서쪽이므로 9시간을 뺍니다 → 12월 3일 오전 1시. (런던이 서머타임을 쓰는 여름에는 8시간 차이입니다.)</details>
+  3. 서울이 12월 3일 오전 10시일 때, 미국 뉴욕(겨울에 UTC−5)은 몇 월 며칠 몇 시일까요?
+  <details><summary>정답 보기</summary>시차 = 9 − (−5) = 14시간. 뉴욕이 서쪽이므로 14시간을 빼면 12월 2일 오후 8시입니다. 아래 시차 계산기로 확인해 보세요.</details>
+  4. 배가 12월 3일 정오에 날짜변경선을 서쪽에서 동쪽으로(아시아 → 아메리카 방향) 넘었습니다. 넘은 뒤의 날짜는?
+  <details><summary>정답 보기</summary>하루를 빼서 12월 2일 정오입니다. 같은 날을 한 번 더 지내게 됩니다.</details>
+  5. 서울에서 해가 가장 높이 뜨는 때가 낮 12시가 아니라 12시 30분 무렵인 까닭은?
+  <details><summary>정답 보기</summary>표준시 기준(동경 135°)보다 서울(약 동경 127°)이 약 8° 서쪽에 있어, 8 × 4분 = 약 32분 늦게 남중하기 때문입니다.</details>
+  6. 사모아의 아피아와 미국령 사모아의 파고파고는 아주 가까운데 왜 날짜가 하루 다를까요?
+  <details><summary>정답 보기</summary>날짜변경선이 두 곳 사이를 지나기 때문입니다. 사모아는 2011년 선의 서쪽으로 옮겼고, 미국령 사모아는 동쪽에 남아 있습니다.</details>
+  </div>
+  <p class="note">참고: 미국 해군천문대(USNO) 날짜변경선 설명, 영국 왕립박물관 그리니치(RMG) 본초 자오선 설명, 「표준시에 관한 법률」, 국가기록원 표준시 변경 내역, 한국천문연구원(서울 시청 좌표), 한국민족문화대백과사전 '표준시', timeanddate.com 중국 시간대 설명, RNZ·Al Jazeera 2011년 사모아 보도. 시간대는 이해를 돕기 위해 단순화한 설명입니다.</p>
+</div></div>
+<div id="tip"></div>
+
+<script src="../assets/three.min.js"></script>
+<script src="../assets/textures.js"></script>
+<script src="../assets/globe.js"></script>
+<script src="../data/timezones_data.js"></script>
+<script>
+/* ================= 기본 ================= */
+const D2R = Math.PI / 180;
+const G = Globe.create({ start: { lat: 15, lon: 160 }, spin: false, clouds: false, dist: 4.2 });
+const TZ = window.DATA_TZ;
+const COL_EVEN = '#4fa3ff', COL_ODD = '#ffd166', COL_FRAC = '#ff6ec7';
+const S = { t: Date.now(), play: false, show: { theory: true, real: false, idl: true, sun: true, noon: false, mer: false, city: true } };
+
+/* ================= 태양 직하점 =================
+   NOAA Global Monitoring Laboratory, "General Solar Position Calculations"
+   https://gml.noaa.gov/grad/solcalc/solareqns.PDF
+   γ = 2π/365(윤년 366) × (연중 날수 − 1 + (시 − 12)/24)
+   균시차 eqtime(분), 적위 decl(라디안) 식 그대로.
+   직하점 경도: 시간각 0 → UTC 분 + eqtime + 4×경도 = 720 → 경도 = (720 − UTC분 − eqtime)/4 */
+function subsolar(t) {
+  const d = new Date(t), y = d.getUTCFullYear();
+  const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  const doy = Math.floor((t - Date.UTC(y, 0, 1)) / 864e5) + 1;
+  const hr = d.getUTCHours() + d.getUTCMinutes() / 60 + d.getUTCSeconds() / 3600;
+  const g = 2 * Math.PI / (leap ? 366 : 365) * (doy - 1 + (hr - 12) / 24);
+  const eqt = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
+  const decl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
+  let lon = (720 - hr * 60 - eqt) / 4;
+  lon = ((lon + 540) % 360 + 360) % 360 - 180;
+  return { lat: decl / D2R, lon };
+}
+
+/* ================= 도시 =================
+   좌표는 도시 중심의 대략값(소수 2자리), 시간대는 IANA 이름 */
+const CITIES = [
+  { n: '서울', tz: 'Asia/Seoul', lat: 37.57, lon: 126.98, c: '#ff3b5c' },
+  { n: '도쿄', tz: 'Asia/Tokyo', lat: 35.68, lon: 139.69, c: '#ffffff' },
+  { n: '베이징', tz: 'Asia/Shanghai', lat: 39.90, lon: 116.40, c: '#ff9100' },
+  { n: '카슈가르(중국)', tz: 'Asia/Shanghai', lat: 39.47, lon: 75.99, c: '#ffb870' },
+  { n: '런던', tz: 'Europe/London', lat: 51.51, lon: -0.13, c: '#36d96b' },
+  { n: '파리', tz: 'Europe/Paris', lat: 48.86, lon: 2.35, c: '#9be36b' },
+  { n: '뉴욕', tz: 'America/New_York', lat: 40.71, lon: -74.01, c: '#1ee0c0' },
+  { n: '로스앤젤레스', tz: 'America/Los_Angeles', lat: 34.05, lon: -118.24, c: '#5cc8ff' },
+  { n: '호놀룰루', tz: 'Pacific/Honolulu', lat: 21.31, lon: -157.86, c: '#a678ff' },
+  { n: '시드니', tz: 'Australia/Sydney', lat: -33.87, lon: 151.21, c: '#ffe033' },
+  { n: '오클랜드', tz: 'Pacific/Auckland', lat: -36.85, lon: 174.76, c: '#ff6ec7' },
+  { n: '아피아(사모아)', tz: 'Pacific/Apia', lat: -13.83, lon: -171.76, c: '#ff7a59' },
+  { n: '파고파고(미국령 사모아)', tz: 'Pacific/Pago_Pago', lat: -14.28, lon: -170.70, c: '#7fd4ff' },
+  { n: '타라와(키리바시)', tz: 'Pacific/Tarawa', lat: 1.45, lon: 173.00, c: '#c3a6ff' },
+  { n: '키리티마티(키리바시)', tz: 'Pacific/Kiritimati', lat: 1.87, lon: -157.36, c: '#e0a6ff' }
+];
+const WD = ['일', '월', '화', '수', '목', '금', '토'];
+const fmtCache = {};
+function localParts(t, tz) {
+  const f = fmtCache[tz] || (fmtCache[tz] = new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }));
+  const p = {}; f.formatToParts(new Date(t)).forEach(x => p[x.type] = x.value);
+  const y = +p.year, mo = +p.month, d = +p.day, h = +p.hour % 24, mi = +p.minute;
+  const tMin = Math.floor(t / 60000) * 60000;
+  const off = Math.round((Date.UTC(y, mo - 1, d, h, mi) - tMin) / 60000); // 분
+  return { y, mo, d, h, mi, off, wd: WD[new Date(Date.UTC(y, mo - 1, d)).getUTCDay()] };
+}
+function isDST(t, tz, off) {
+  const y = new Date(t).getUTCFullYear();
+  const a = localParts(Date.UTC(y, 0, 15), tz).off, b = localParts(Date.UTC(y, 6, 15), tz).off;
+  return a !== b && off > Math.min(a, b);
+}
+const pad = n => String(n).padStart(2, '0');
+const offTxt = m => { const s = m < 0 ? '−' : '+', a = Math.abs(m); return 'UTC' + s + Math.floor(a / 60) + (a % 60 ? ':' + pad(a % 60) : ''); };
+const hrsTxt = m => { const a = Math.abs(m) / 60; return (Number.isInteger(a) ? a : a.toFixed(2).replace(/0$/, '')) + '시간'; };
+const dtTxt = p => `${p.mo}월 ${p.d}일(${p.wd}) ${pad(p.h)}:${pad(p.mi)}`;
+
+CITIES.forEach((c, i) => {
+  c.mk = G.addMarker(c.lat, c.lon, { color: c.c, size: 0.012, data: { city: i } });
+  c.lb = G.addLabel(c.lat, c.lon, c.n, { color: c.c });
+});
+
+/* ================= 이론상 시간대 띠 (셰이더) =================
+   띠 번호 k = floor((경도 + 7.5)/15). 180° 양쪽은 +12, −12 반쪽 띠 */
+const theoryMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false,
+  uniforms: { cA: { value: new THREE.Color(COL_EVEN) }, cB: { value: new THREE.Color(COL_ODD) }, uA: { value: 0.2 } },
+  vertexShader: 'varying vec3 vP; void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader: `uniform vec3 cA,cB; uniform float uA; varying vec3 vP;
+    void main(){
+      vec3 p=normalize(vP); float lon=degrees(atan(-p.z,p.x));
+      float k=floor((lon+7.5)/15.);
+      float par=mod(k,2.);
+      vec3 col=par<0.5?cA:cB;
+      float e=mod(lon+7.5,15.); float edge=min(e,15.-e);
+      float line=1.-smoothstep(0.12,0.35,edge);
+      gl_FragColor=vec4(mix(col,vec3(1.),line), uA+line*0.45);
+    }`
+});
+const theoryShell = new THREE.Mesh(new THREE.SphereGeometry(1.004, 128, 64), theoryMat);
+G.earthGroup.add(theoryShell);
+const theoryLabels = [];
+for (let k = -12; k <= 12; k++) {
+  const lon = k === 12 ? 175 : k === -12 ? -179 : 15 * k - 3;
+  theoryLabels.push(G.addLabel(-28, lon, (k >= 0 ? '+' : '−') + Math.abs(k), { cls: 'small', color: (k % 2 === 0) ? COL_EVEN : COL_ODD, dx: 0 }));
+}
+
+/* ================= 실제 시간대 (Natural Earth, 등장방형 canvas) ================= */
+const realCv = document.createElement('canvas'); realCv.width = TZ.w; realCv.height = TZ.h;
+const featIdx = new Uint8Array(TZ.w * TZ.h);
+(function paintReal() {
+  TZ.grid.forEach((row, r) => { let x = 0; for (let i = 0; i < row.length; i += 2) { featIdx.fill(row[i + 1], r * TZ.w + x, r * TZ.w + x + row[i]); x += row[i]; } });
+  const ctx = realCv.getContext('2d'), img = ctx.createImageData(TZ.w, TZ.h), D = img.data;
+  const rgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const cE = rgb(COL_EVEN), cO = rgb(COL_ODD), cF = rgb(COL_FRAC);
+  const zoneOf = i => { const f = featIdx[i]; return f === 255 ? null : TZ.feats[f][0]; };
+  for (let r = 0; r < TZ.h; r++) for (let c = 0; c < TZ.w; c++) {
+    const i = r * TZ.w + c, z = zoneOf(i), o = i * 4;
+    if (z === null) continue;
+    const zr = c + 1 < TZ.w ? zoneOf(i + 1) : z, zd = r + 1 < TZ.h ? zoneOf(i + TZ.w) : z;
+    if (zr !== z || zd !== z) { D[o] = D[o + 1] = D[o + 2] = 255; D[o + 3] = 235; continue; }
+    const col = !Number.isInteger(z) ? cF : (Math.abs(z) % 2 === 0 ? cE : cO);
+    D[o] = col[0]; D[o + 1] = col[1]; D[o + 2] = col[2]; D[o + 3] = 105;
+  }
+  ctx.putImageData(img, 0, 0);
+})();
+const realTex = new THREE.CanvasTexture(realCv);
+realTex.minFilter = THREE.LinearFilter;
+const realShell = new THREE.Mesh(new THREE.SphereGeometry(1.006, 128, 64), new THREE.MeshBasicMaterial({ map: realTex, transparent: true, depthWrite: false }));
+G.earthGroup.add(realShell);
+function realZoneAt(lat, lon) {
+  const r = Math.min(TZ.h - 1, Math.max(0, Math.floor((90 - lat) / 180 * TZ.h)));
+  const c = Math.min(TZ.w - 1, Math.max(0, Math.floor((lon + 180) / 360 * TZ.w)));
+  const f = featIdx[r * TZ.w + c]; return f === 255 ? null : TZ.feats[f][0];
+}
+
+/* ================= 날짜변경선 (Natural Earth International Date Line) ================= */
+const idlGroup = new THREE.Group(); G.earthGroup.add(idlGroup);
+TZ.idl.forEach(seg => G.addTube(seg.map(p => ({ lon: p[0], lat: p[1] })), { width: 0.0045, color: '#ffd23f', r: 1.01, parent: idlGroup }));
+const dlW = G.addLabel(38, 158, '', { cls: 'dlbig', dx: 0 });
+const dlE = G.addLabel(38, -177, '', { cls: 'dlbig', dx: 0 });
+const dlName = G.addLabel(-45, 179, '날짜변경선', { color: '#ffd23f', cls: 'mer', dx: 4 });
+
+/* ================= 정오·자정 경선, 기준 경선 ================= */
+function meridianLine(color, opacity) {
+  const g = new THREE.Group(), pts = [];
+  for (let la = -89; la <= 89; la += 2) pts.push(G.ll2v(la, 0, 1.008));
+  g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color, transparent: true, opacity })));
+  G.earthGroup.add(g); return g;
+}
+const noonLine = meridianLine('#ffe066', 0.95), midLine = meridianLine('#8fa8ff', 0.95);
+const noonLb = G.addLabel(0, 0, '정오 경선', { color: '#ffe066', cls: 'mer' });
+const midLb = G.addLabel(0, 0, '자정(0시) 경선', { color: '#8fa8ff', cls: 'mer' });
+const merGroup = new THREE.Group(); G.earthGroup.add(merGroup);
+const MERS = [
+  { lon: 0, c: '#ff5c5c', t: '본초 자오선 0°' },
+  { lon: 120, c: '#ff9100', t: '동경 120° (중국 표준시 UTC+8 기준)' },
+  { lon: 135, c: '#ff3b5c', t: '동경 135° (한국·일본 표준시 UTC+9 기준)' }
+];
+const merLbs = MERS.map(m => {
+  const g = meridianLine(m.c, 0.9); g.rotation.y = m.lon * D2R; G.earthGroup.remove(g); merGroup.add(g);
+  return G.addLabel(m.lon === 135 ? 52 : m.lon === 120 ? 58 : 46, m.lon, m.t, { color: m.c, cls: 'mer', dx: 4 });
+});
+
+/* ================= 화면 갱신 ================= */
+const $ = id => document.getElementById(id);
+const slider = $('slider'), dateEl = $('date');
+let calcHourSync = true;
+
+function updateAll() {
+  const t = S.t, d = new Date(t);
+  const mins = d.getUTCHours() * 60 + d.getUTCMinutes();
+  slider.value = mins;
+  dateEl.value = `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+  $('utcTxt').textContent = `세계 표준시(UTC) ${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일(${WD[d.getUTCDay()]}) ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
+  $('seoulTxt').textContent = '서울 ' + dtTxt(localParts(t, 'Asia/Seoul'));
+
+  // 태양
+  const ss = subsolar(t); S.ss = ss;
+  if (S.show.sun) { G.setSubsolar(ss.lat, ss.lon); G.setNightLights(1.3); } else { G.setSubsolar(null); G.setNightLights(0); }
+  noonLine.rotation.y = ss.lon * D2R; midLine.rotation.y = (ss.lon + 180) * D2R;
+  noonLb.setPos(12, ss.lon); midLb.setPos(12, ss.lon + 180 > 180 ? ss.lon - 180 : ss.lon + 180);
+
+  // 날짜변경선 양쪽 (이론상 UTC+12 / UTC−12)
+  const w = new Date(t + 12 * 3600e3), e = new Date(t - 12 * 3600e3);
+  const md = x => `${x.getUTCMonth() + 1}월 ${x.getUTCDate()}일`;
+  $('dlTxt').innerHTML = `${md(w)}<span class="bar"></span>${md(e)}`;
+  dlW.set(md(w)); dlE.set(md(e));
+
+  // 도시
+  const sd = Math.sin(ss.lat * D2R), cd = Math.cos(ss.lat * D2R);
+  const rows = CITIES.map((c, i) => {
+    const p = localParts(t, c.tz); c.p = p;
+    const up = Math.sin(c.lat * D2R) * sd + Math.cos(c.lat * D2R) * cd * Math.cos((c.lon - ss.lon) * D2R) > 0;
+    const dst = isDST(t, c.tz, p.off);
+    c.lb.set(`${c.n} ${p.mo}/${p.d} ${pad(p.h)}:${pad(p.mi)}`);
+    return `<tr class="click" data-i="${i}" title="누르면 지구본이 이 도시로 이동합니다"><td><span class="dot" style="background:${c.c}"></span>${c.n}</td>
+      <td class="tm">${up ? '☀' : '🌙'} ${p.mo}/${p.d}(${p.wd}) ${pad(p.h)}:${pad(p.mi)}</td>
+      <td class="off">${offTxt(p.off)}${dst ? '<span class="dst">서머</span>' : ''}</td></tr>`;
+  }).join('');
+  $('cities').innerHTML = rows;
+  updateCalc();
+}
+
+/* ================= 시차 계산기 ================= */
+const ca = $('ca'), cb = $('cb'), ch = $('ch');
+CITIES.forEach((c, i) => { ca.add(new Option(c.n, i)); cb.add(new Option(c.n, i)); });
+ca.value = 0; cb.value = 6;
+for (let h = 0; h < 24; h++) ch.add(new Option(h, h));
+function updateCalc() {
+  const A = CITIES[+ca.value], B = CITIES[+cb.value];
+  const pa = localParts(S.t, A.tz), pb = localParts(S.t, B.tz);
+  $('caName').textContent = A.n;
+  ch.value = pa.h;
+  const diff = pb.off - pa.off;
+  let s1;
+  if (diff === 0) s1 = `${B.n}과(와) ${A.n}은(는) 시각이 같습니다.`;
+  else s1 = `${B.n}은(는) ${A.n}보다 <b>${hrsTxt(diff)} ${diff > 0 ? '빠릅니다' : '늦습니다'}</b>.`;
+  const dayGap = Math.round((Date.UTC(pb.y, pb.mo - 1, pb.d) - Date.UTC(pa.y, pa.mo - 1, pa.d)) / 864e5);
+  const dayTxt = dayGap === 0 ? '같은 날' : dayGap > 0 ? '하루 뒤 날짜' : '하루 전 날짜';
+  const lonDiff = (() => { let x = B.lon - A.lon; if (x > 180) x -= 360; if (x < -180) x += 360; return x; })();
+  $('cres').innerHTML = `${s1}<br>${A.n}이(가) <b>${dtTxt(pa)}</b>일 때<br>${B.n}은(는) <b>${dtTxt(pb)}</b> (${dayTxt})<br>
+    <span style="color:var(--sub);font-size:11.5px">현지 시간대: ${offTxt(pa.off)} / ${offTxt(pb.off)} · 두 도시 경도 차 ${Math.abs(lonDiff).toFixed(1)}° ÷ 15 ≈ ${(Math.abs(lonDiff) / 15).toFixed(1)}시간(이론)</span>`;
+}
+ca.onchange = cb.onchange = () => { updateCalc(); setInfo('calc'); };
+ch.onchange = () => {
+  const A = CITIES[+ca.value], pa = localParts(S.t, A.tz);
+  S.t = Math.floor(S.t / 60000) * 60000 + ((+ch.value - pa.h) * 60 - pa.mi) * 60000;
+  stopPlay(); updateAll(); setInfo('calc');
+};
+
+/* ================= 설명 패널 ================= */
+const SRC = {
+  sun: 'NOAA GML "General Solar Position Calculations"(태양 적위·균시차 식)',
+  ne: 'Natural Earth 1:10m Time Zones·Geographic Lines(퍼블릭 도메인, github.com/nvkelso/natural-earth-vector)',
+  usno: '미국 해군천문대(USNO) International Date Line FAQ',
+};
+const INFO = {
+  start: ['세계 표준시 시각을 바꿔 보세요', '오른쪽 슬라이더는 영국 그리니치를 기준으로 한 <b>세계 표준시(UTC)</b>입니다. 시각을 바꾸면 해가 비추는 쪽(낮)과 그림자 쪽(밤)이 움직이고, 도시마다 현지 날짜와 시각이 바뀝니다. 노란 선은 <b>날짜변경선</b>, 줄무늬는 경도 15°마다 1시간씩 다른 <b>이론상 시간대</b>입니다.', 'sun'],
+  play: ['▶ 재생: 낮과 밤이 서쪽으로 지나갑니다', '지구는 서쪽에서 동쪽으로 돌기 때문에 해는 동쪽에서 떠서 서쪽으로 집니다. 그래서 낮과 밤의 경계는 동쪽에서 서쪽으로, 1시간에 경도 15°씩 지나갑니다. 동쪽에 있는 곳일수록 아침이 먼저 옵니다.', 'sun'],
+  now: ['지금 이 순간의 지구', '브라우저 시계로 읽은 지금 시각입니다. 표에서 지금 낮(☀)인 도시와 밤(🌙)인 도시를 찾아보고, 낮밤 경계와 비교해 보세요.', 'sun'],
+  theory: ['이론상 시간대: 경도 15°마다 1시간', '지구는 24시간에 360°를 돌기 때문에 1시간에 15°씩 돕니다. 그래서 본초 자오선(0°)을 가운데로 하는 띠(서경 7.5°~동경 7.5°)를 UTC+0으로 하고, 동쪽으로 15°마다 +1, 서쪽으로 15°마다 −1시간씩 띠를 나눌 수 있습니다. 띠 아래 숫자가 UTC와의 시차입니다. 180° 양쪽의 띠는 +12와 −12로 시각은 같고 날짜만 다릅니다.', 'none'],
+  real: ['실제 시간대: 나라 경계를 따라 구불구불', '실제 시간대는 나라·지역의 경계를 따라 정합니다. 이론 띠와 비교해 보세요. 중국은 동서로 넓지만 한 시간대(UTC+8)만 쓰고, 인도처럼 30분 단위 시간대(분홍색)를 쓰는 곳도 있습니다. 지구본 위에 마우스를 올리면 그곳의 이론 시차와 실제 시차가 나옵니다. <span class="tag">주의</span> 이 자료는 2012년 무렵 기준의 표준시이고 서머타임은 들어 있지 않습니다. 그 뒤 시간대를 바꾼 곳은 다를 수 있습니다(도시 표의 시각은 최신 IANA 자료 기준).', 'ne'],
+  idl: ['날짜변경선: 넘으면 날짜가 하루 바뀝니다', '노란 선이 날짜변경선입니다. 대체로 180° 경선을 따라가지만 나라와 섬을 피해 구불구불합니다. 선의 서쪽이 동쪽보다 하루 빠릅니다. 서쪽에서 동쪽으로 넘으면 날짜를 하루 빼고, 동쪽에서 서쪽으로 넘으면 하루 더합니다. 키리바시 때문에 선이 서경 150° 근처까지 튀어나온 곳을 찾아보세요.', 'usno'],
+  sun: ['낮과 밤', '태양 바로 아래 지점(직하점)을 날짜·시각으로 계산해 낮과 밤의 경계를 그렸습니다. 겨울(12월)에는 남반구가, 여름(6월)에는 북반구가 해를 더 오래 받습니다. 날짜를 6월과 12월로 바꿔 북극 근처를 비교해 보세요.', 'sun'],
+  noon: ['정오 경선과 자정 경선', '노란 경선은 지금 해가 가장 높이 뜬 곳(평균적인 정오), 파란 경선은 그 반대편, 곧 한밤중(0시)인 곳입니다. 이론상으로는 <b>자정 경선</b>을 지나면서 새 날이 시작되고, 자정 경선에서 동쪽으로 날짜변경선까지가 "새 날짜"인 지역입니다. 재생하면서 새 날짜 지역이 넓어지는 모습을 보세요.', 'sun'],
+  mer: ['기준이 되는 경선', '빨간 선은 경도 0°인 <b>본초 자오선</b>(영국 그리니치)입니다. 우리나라와 일본은 <b>동경 135°</b>를, 중국은 <b>동경 120°</b>를 표준시의 기준으로 씁니다. 서울은 동경 약 127°에 있어 135°보다 8°쯤 서쪽입니다. 8° × 4분 = 약 32분 늦게 해가 남중합니다.', 'kr'],
+  prime: ['본초 자오선(경도 0°)', '1884년 미국 워싱턴에서 열린 국제 자오선 회의에서 영국 그리니치 천문대를 지나는 경선을 경도 0°로 정했습니다. 세계 표준시(UTC)는 이곳을 기준으로 한 시각이고, 이곳에서 동쪽은 동경, 서쪽은 서경입니다.', 'rmg'],
+  korea: ['한반도의 표준시', '「표준시에 관한 법률」에 따라 우리나라 표준시는 동경 135° 자오선을 기준으로 합니다(UTC+9). 서울(시청 동경 126°58′)은 이보다 약 8° 서쪽이어서, 해가 가장 높이 뜨는 때가 시계로 12시 30분 무렵입니다(계절에 따라 다름). 우리나라는 1961년부터 동경 135°를 기준으로 쓰고 있습니다. 기준 경선을 켜서 확인해 보세요.', 'kr'],
+  samoa: ['가까운데 날짜가 다른 두 섬', '사모아(아피아)는 주요 무역 상대인 오스트레일리아·뉴질랜드와 날짜를 맞추려고 2011년 날짜변경선 서쪽으로 옮겼습니다. 그래서 2011년 12월 29일 다음 날이 12월 31일이었습니다. 바로 옆 미국령 사모아(파고파고)는 동쪽에 남아, 두 곳은 시각이 거의 같은데 날짜가 하루 다릅니다. 표에서 두 도시를 비교해 보세요.', 'samoa'],
+  china: ['한 시간대만 쓰는 중국', '중국은 동서로 약 4,800 km, 경도 60° 넘게 펼쳐져 이론상 UTC+5~+9의 다섯 시간대에 걸치지만, 1949년부터 나라 전체가 베이징 시간(UTC+8)을 씁니다. 그래서 서쪽 카슈가르는 시계로는 베이징과 같은 시각이지만 해는 훨씬 늦게 뜨고 집니다. 표에서 베이징과 카슈가르의 ☀/🌙를 비교해 보세요.', 'china'],
+  calc: ['시차 계산하기', '시차는 두 곳의 <b>표준 경선</b> 차이 ÷ 15로 구합니다. 동쪽에 있는 곳이 더 빠르고, 날짜변경선을 사이에 두면 날짜가 달라질 수 있습니다. 계산기 아래의 "경도 차로 본 이론 시차"와 실제 시차를 비교해 보세요. 아피아와 파고파고처럼 크게 다른 경우도 있습니다.', 'none']
+};
+const SRCTXT = {
+  sun: '출처: ' + SRC.sun + '. 현지 시각: 브라우저 IANA 시간대 자료.',
+  ne: '출처: ' + SRC.ne + '. 표시용으로 0.25° 격자로 바꿔 칠했습니다(단순화).',
+  usno: '출처: ' + SRC.usno + ', ' + SRC.ne + '.',
+  kr: '출처: 「표준시에 관한 법률」(law.go.kr), 국가기록원 표준시 변경 내역, 한국천문연구원(서울 시청 좌표), 한국민족문화대백과사전 「표준시」.',
+  rmg: '출처: 영국 왕립박물관 그리니치(rmg.co.uk) "What is the prime meridian".',
+  samoa: '출처: RNZ(2011.12.29), Al Jazeera(2011.12.30) 보도, ' + SRC.usno + '.',
+  china: '출처: timeanddate.com "China\'s single time zone".',
+  none: '이론상 시간대는 경도만으로 나눈 모식도입니다.'
+};
+function setInfo(k) {
+  const it = INFO[k];
+  $('info').innerHTML = `<h3>${it[0]}</h3><p>${it[1]}</p><p class="src">${SRCTXT[it[2]]}</p>`;
+}
+
+/* ================= 조작 ================= */
+slider.oninput = () => {
+  const d = new Date(S.t);
+  S.t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) + (+slider.value) * 60000;
+  updateAll();
+};
+dateEl.onchange = () => {
+  if (!dateEl.value) return;
+  const [y, m, dd] = dateEl.value.split('-').map(Number);
+  S.t = Date.UTC(y, m - 1, dd) + (+slider.value) * 60000; updateAll(); setInfo('sun');
+};
+$('now').onclick = () => { stopPlay(); S.t = Date.now(); updateAll(); setInfo('now'); };
+const playBtn = $('play');
+function stopPlay() { S.play = false; playBtn.classList.remove('on'); playBtn.textContent = '▶ 재생'; }
+playBtn.onclick = () => {
+  S.play = !S.play; playBtn.classList.toggle('on', S.play); playBtn.textContent = S.play ? '■ 멈춤' : '▶ 재생';
+  if (S.play) setInfo('play');
+};
+let acc = 0;
+G.onFrame(dt => {
+  if (!S.play) return;
+  S.t += dt * (+$('speed').value) * 60000;
+  acc += dt; if (acc > 0.08) { acc = 0; updateAll(); }
+});
+
+function applyShow() {
+  theoryShell.visible = S.show.theory; theoryLabels.forEach(l => l.visible = S.show.theory);
+  realShell.visible = S.show.real;
+  idlGroup.visible = S.show.idl; dlW.visible = dlE.visible = dlName.visible = S.show.idl;
+  noonLine.visible = midLine.visible = noonLb.visible = midLb.visible = S.show.noon;
+  merGroup.visible = S.show.mer; merLbs.forEach(l => l.visible = S.show.mer);
+  CITIES.forEach(c => { c.mk.visible = S.show.city; c.lb.visible = S.show.city; });
+  $('legend').style.display = (S.show.theory || S.show.real) ? 'flex' : 'none';
+}
+document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => {
+  const k = b.dataset.t; S.show[k] = !S.show[k]; b.classList.toggle('on', S.show[k]);
+  applyShow(); if (k === 'sun') updateAll();
+  if (S.show[k] && INFO[k]) setInfo(k);
+});
+function turnOn(k) { if (!S.show[k]) { S.show[k] = true; document.querySelector(`[data-t=${k}]`).classList.add('on'); applyShow(); } }
+const spinBtn = $('spin');
+spinBtn.onclick = () => { const v = !G.getSpin(); G.setSpin(v); spinBtn.classList.toggle('on', v); };
+function stopSpin() { G.setSpin(false); spinBtn.classList.remove('on'); }
+const VIEWS = {
+  prime: () => { turnOn('mer'); G.flyTo(51.48, 0, 3.4); setInfo('prime'); },
+  idl: () => { turnOn('idl'); G.flyTo(5, -178, 3.6); setInfo('idl'); },
+  korea: () => { turnOn('mer'); G.flyTo(36, 128, 2.6); setInfo('korea'); },
+  samoa: () => { turnOn('idl'); G.flyTo(-14, -171, 2.4); cb.value = 12; ca.value = 11; updateCalc(); setInfo('samoa'); },
+  china: () => { turnOn('real'); G.flyTo(36, 100, 3.0); ca.value = 2; cb.value = 3; updateCalc(); setInfo('china'); }
+};
+document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { stopSpin(); VIEWS[b.dataset.v](); });
+$('cities').addEventListener('click', e => {
+  const tr = e.target.closest('tr[data-i]'); if (!tr) return;
+  const c = CITIES[+tr.dataset.i]; stopSpin(); turnOn('city'); G.flyTo(c.lat, c.lon, 3.0);
+  cb.value = tr.dataset.i; updateCalc();
+});
+
+/* 지구본 위 마우스: 그곳의 이론·실제 시차 */
+const tip = $('tip');
+G.onHover(e => {
+  const h = G.pick(e);
+  if (!h || !h.isEarth || e.buttons) { tip.style.display = 'none'; return; }
+  const k = Math.floor((h.lon + 7.5) / 15), kk = k > 12 ? 12 : k;
+  const th = 'UTC' + (kk >= 0 ? '+' : '−') + Math.abs(kk);
+  const z = realZoneAt(h.lat, h.lon);
+  const zt = z === null ? '자료 없음' : offTxt(Math.round(z * 60));
+  const ew = h.lon >= 0 ? '동경 ' + h.lon.toFixed(1) + '°' : '서경 ' + (-h.lon).toFixed(1) + '°';
+  const ns = h.lat >= 0 ? '북위 ' + h.lat.toFixed(1) + '°' : '남위 ' + (-h.lat).toFixed(1) + '°';
+  tip.innerHTML = `${ns}, ${ew}<br>이론 시간대: ${th}<br>실제 표준시(자료): ${zt}`;
+  tip.style.left = e.clientX + 14 + 'px'; tip.style.top = e.clientY + 14 + 'px'; tip.style.display = 'block';
+});
+
+/* 원리 창 */
+const modal = $('modal');
+$('why').onclick = () => modal.classList.add('open');
+$('mclose').onclick = () => modal.classList.remove('open');
+modal.addEventListener('click', e => { if (e.target === modal) modal.classList.remove('open'); });
+addEventListener('keydown', e => { if (e.key === 'Escape') modal.classList.remove('open'); });
+
+applyShow(); updateAll(); setInfo('start');
+</script>
+</body>
+</html>

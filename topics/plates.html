@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>대륙 이동과 판 구조론</title>
+<link rel="stylesheet" href="../assets/common.css">
+<style>
+#ctrl{width:330px}
+.tbig{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+#tVal{font-size:21px;font-weight:700}
+#tEra{font-size:12px;color:var(--sub);text-align:right}
+.ends{display:flex;justify-content:space-between;font-size:10.5px;color:var(--sub);margin-top:-2px}
+.legend{font-size:11.5px;line-height:1.7;margin-top:6px}
+.legend .ln{display:inline-block;width:18px;height:3px;border-radius:2px;vertical-align:3px;margin-right:4px}
+.legend .tri{display:inline-block;width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:10px solid #ff3b30;vertical-align:-1px;margin-right:4px}
+.legend .cd{display:inline-block;width:10px;height:10px;border-radius:50%;border:1px solid #000;vertical-align:-1px;margin-right:4px}
+.legend span.it{margin-right:10px;white-space:nowrap}
+button.k{padding:3px 7px;font-size:11.5px}
+button:disabled{opacity:.4;cursor:not-allowed}
+#past-note{font-size:11px;color:var(--warn);margin-top:4px;display:none}
+.mbtn{margin:6px 0 2px}
+table.t th{color:var(--sub);font-weight:400;font-size:11px}
+.bar{height:6px;border-radius:3px;background:rgba(255,255,255,.1);position:relative;margin-top:2px}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:3px}
+.mod-ex{font-size:12.5px;color:var(--sub)}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div class="panel" id="title">
+  <a class="home" href="../index.html">← 처음 화면</a>
+  <h1>대륙 이동과 판 구조론</h1>
+  <p>지구본을 끌어서 돌리고, 휠로 확대·축소합니다. 시간 슬라이더로 2억 5천만 년 전부터 지금까지 대륙이 어떻게 움직였는지 보고, 지금의 판 경계와 지진·화산이 어디에 모여 있는지 확인해 보세요.</p>
+  <button class="primary" id="why" style="margin-top:8px;width:100%">📘 원리 알아보기</button>
+</div>
+
+<div class="panel" id="ctrl">
+  <h2>① 시간 여행</h2>
+  <div class="tbig"><span id="tVal">지금</span><span id="tEra"></span></div>
+  <input type="range" id="tr" min="0" max="250" step="10" value="250" aria-label="시간">
+  <div class="ends"><span>2억 5천만 년 전</span><span>지금</span></div>
+  <div class="row" style="margin-top:6px">
+    <button id="playF">▶ 과거 → 지금</button>
+    <button id="playB">◀ 지금 → 과거</button>
+  </div>
+  <div class="row" style="margin-top:6px">
+    <button data-t="0">지금</button>
+    <button data-t="50">5천만 년 전</button>
+    <button data-t="100">1억 년 전</button>
+    <button data-t="200">2억 년 전</button>
+    <button data-t="250">2억 5천만 년 전 (판게아)</button>
+  </div>
+  <div id="past-note">과거 화면에서는 '지금' 자료(판 경계·지진·화산·판 이름)를 숨깁니다. 지금으로 돌아오면 다시 보입니다.</div>
+
+  <h2>② 보이는 것 고르기</h2>
+  <div class="row">
+    <button class="on" data-s="bound">판 경계</button>
+    <button class="on" data-s="names">판 이름</button>
+    <button class="on" data-s="quake">지진</button>
+    <button class="on" data-s="volc">화산</button>
+    <button data-s="outline">현재 해안선 윤곽</button>
+    <button class="on" data-s="city">도시 위치</button>
+    <button data-s="grid">위·경도선</button>
+  </div>
+  <div class="legend">
+    <div>판 경계 (누르면 종류별로 켜고 끔):</div>
+    <div class="row" style="margin:3px 0">
+      <button class="k on" data-k="D"><span class="ln" style="background:#37d0ff"></span>발산</button>
+      <button class="k on" data-k="C"><span class="ln" style="background:#ff4fa3"></span>수렴</button>
+      <button class="k on" data-k="T"><span class="ln" style="background:#9dff5a"></span>보존(변환)</button>
+    </div>
+    <div>지진(규모 6 이상, 크기=규모) 진원 깊이:
+      <span class="it"><span class="cd" style="background:#ffd23f"></span>0~70 km</span>
+      <span class="it"><span class="cd" style="background:#ff8a1f"></span>70~300 km</span>
+      <span class="it"><span class="cd" style="background:#b98cff"></span>300 km 넘음</span></div>
+    <div><span class="it"><span class="tri"></span>화산 (약 1만 년 안에 활동한 화산)</span></div>
+  </div>
+
+  <h2>③ 시점 바꾸기</h2>
+  <div class="row">
+    <button data-v="ring">태평양 불의 고리</button>
+    <button data-v="mar">대서양 중앙 해령</button>
+    <button data-v="hima">히말라야</button>
+    <button data-v="eaf">동아프리카 열곡대</button>
+    <button data-v="andes">안데스·페루-칠레 해구</button>
+    <button data-v="sanand">산안드레아스 단층</button>
+    <button data-v="korea">한반도·일본 주변</button>
+    <button data-v="hawaii">하와이(판 한가운데)</button>
+    <button id="spin" class="on">자동 회전</button>
+  </div>
+
+  <h2>④ 데이터로 확인: 판 경계와 겹칠까?</h2>
+  <div id="stat"></div>
+
+  <h2>⑤ 도시는 어디에 있었을까? <span style="font-weight:400;color:var(--sub);font-size:11px">· 누르면 이동</span></h2>
+  <table class="t" id="cityT"></table>
+  <div class="note">도시 점은 지금 그 자리의 땅이 과거에 어디 있었는지를 모델로 계산한 위치입니다(그때 도시가 있었다는 뜻이 아님). 10 Ma(100만 년×10) 간격 자료입니다.</div>
+</div>
+
+<div class="panel" id="info"></div>
+
+<div class="modal" id="modal"><div class="mbox">
+  <button class="close" id="mclose">✕ 닫기</button>
+  <h2>대륙은 왜, 어떻게 움직일까?</h2>
+  <p class="lead">차례대로 읽고, 버튼을 눌러 지구본에서 직접 확인해 보세요.</p>
+
+  <div class="step"><h3>① 베게너의 대륙 이동설</h3>
+  <p>독일의 과학자 <b>알프레트 베게너</b>는 1912년에 "지금의 대륙들은 옛날에 하나로 붙어 있다가 갈라져 움직였다"는 생각을 발표하고, 1915년 책 『대륙과 해양의 기원』에 정리했습니다. 하나로 붙어 있던 큰 대륙을 <b>판게아</b>(모든 땅이라는 뜻)라고 부릅니다.</p>
+  <p>베게너가 든 증거:</p>
+  <ul>
+    <li><b>해안선 모양</b>: 남아메리카 동쪽 해안과 아프리카 서쪽 해안이 퍼즐처럼 맞습니다.</li>
+    <li><b>화석</b>: 같은 생물의 화석이 지금은 바다로 멀리 떨어진 대륙들에서 띠처럼 이어져 나옵니다. 예를 들어 민물에 살던 파충류 <b>메소사우루스</b> 화석은 남아메리카와 아프리카에서 나오고, 식물 <b>글로소프테리스</b> 화석은 남쪽 대륙들에서 함께 나옵니다.</li>
+    <li><b>산맥과 지층</b>: 대륙을 맞붙이면 산맥과 석탄층이 끊기지 않고 이어집니다.</li>
+    <li><b>빙하의 흔적</b>: 약 2억 8천만 년 전 무렵 빙하가 남긴 흔적이 지금은 더운 지역에서도 발견되는데, 대륙을 모으면 그 흔적이 남극 가까이에 모입니다.</li>
+  </ul>
+  <p>하지만 베게너는 <b>대륙을 움직이는 힘</b>을 설명하지 못해 당시에는 널리 받아들여지지 않았습니다. 1950년대 중반부터 바다 밑 조사와 암석 속 옛 자기장 연구에서 새 증거가 나오면서 생각이 바뀌었습니다.</p>
+  <div class="mbtn"><button id="m250">2억 5천만 년 전(판게아)으로 보기</button> <button id="mOutline">현재 해안선 윤곽을 겹쳐 보기</button></div>
+  </div>
+
+  <div class="step"><h3>② 판 구조론: 지구의 겉은 여러 조각이다</h3>
+  <p>지구의 겉은 단단한 암석 껍데기(지각과 맨틀 윗부분, <b>암석권</b>)로 덮여 있고, 이 껍데기는 여러 조각으로 나뉘어 있습니다. 이 조각을 <b>판</b>이라고 합니다. 판은 1년에 몇 cm씩 아주 천천히 움직이고, 그 위의 대륙과 바다 밑바닥도 함께 움직입니다. 판이 서로 만나는 곳(<b>판 경계</b>)에서 지진과 화산이 많이 생긴다는 생각이 <b>판 구조론</b>입니다.</p>
+  <p>판을 움직이는 힘으로는 <b>맨틀 대류</b>(뜨거운 맨틀이 아주 느리게 올라오고 식으면 내려가는 흐름)가 대표적으로 꼽힙니다. 해령에서 새로 생긴 판이 밀고, 해구에서 가라앉는 판이 끌어당기는 힘도 함께 작용한다고 봅니다. 어느 힘이 얼마나 중요한지는 지금도 연구 중입니다.<span class="tag">연구 중</span></p>
+  <p class="mod-ex">이 페이지의 판 경계는 Bird(2003)의 PB2002 모델입니다. 교과서에서는 큰 판 10여 개를 주로 배우지만, 이 모델은 작은 판까지 52개로 나눕니다.</p>
+  </div>
+
+  <div class="step"><h3>③ 판 경계의 세 종류와 생기는 지형</h3>
+  <ul>
+    <li><b style="color:#37d0ff">발산 경계</b> — 두 판이 서로 멀어지는 곳. 틈으로 맨틀 물질이 올라와 새 바다 밑바닥이 생깁니다. 바다에서는 <b>해령</b>(바다 밑 산맥), 대륙에서는 <b>열곡대</b>(땅이 갈라져 생긴 긴 골짜기)가 생깁니다. 예: 대서양 중앙 해령(평균 1년에 약 2.5 cm씩 벌어짐), 동아프리카 열곡대.</li>
+    <li><b style="color:#ff4fa3">수렴 경계</b> — 두 판이 서로 다가오는 곳. 무거운 바다 판이 다른 판 밑으로 가라앉으면(<b>섭입</b>) 깊은 <b>해구</b>와 화산이 줄지어 생깁니다(예: 일본, 안데스). 대륙과 대륙이 부딪치면 높은 <b>습곡 산맥</b>이 생깁니다(예: 약 5천만 년 전부터 인도가 아시아와 부딪쳐 생긴 히말라야).</li>
+    <li><b style="color:#9dff5a">보존 경계(변환 단층)</b> — 두 판이 옆으로 엇갈려 미끄러지는 곳. 판이 새로 생기거나 없어지지 않지만 지진이 자주 일어납니다. 예: 미국 캘리포니아의 산안드레아스 단층(약 1천만 년 동안 평균 1년에 약 5 cm).</li>
+  </ul>
+  <p id="kmLine" class="mod-ex"></p>
+  <div class="mbtn"><button data-mv="mar">대서양 중앙 해령 보기</button> <button data-mv="andes">안데스 보기</button> <button data-mv="hima">히말라야 보기</button> <button data-mv="sanand">산안드레아스 보기</button></div>
+  </div>
+
+  <div class="step"><h3>④ 한반도와 일본 주변의 판</h3>
+  <p><b>일본</b>은 태평양판, 필리핀해판, 북아메리카판, 유라시아판 네 판이 만나는 곳에 있습니다. 동쪽의 일본 해구에서는 태평양판이, 남쪽의 난카이 해곡에서는 필리핀해판이 섭입합니다. 그래서 큰 지진과 화산이 많습니다. (PB2002 모델은 일본 북동부 쪽을 '오호츠크판', 한반도 쪽을 '아무르판'이라는 작은 판으로 나누어 그립니다.)</p>
+  <p><b>한반도</b>는 교과서에서 유라시아판 안쪽(판 내부)에 있다고 배웁니다. 판 경계에서 떨어져 있어 큰 지진이 상대적으로 드물지만 안전하지는 않습니다. 계기로 관측한 이래 가장 큰 지진은 2016년 경주 지진(규모 5.8)이고, 2017년 포항 지진(규모 5.4)이 그다음입니다.</p>
+  <p class="mod-ex">지도에서 한반도 서쪽을 지나는 선은 PB2002 모델이 그린 '아무르판–유라시아판' 경계입니다. 이렇게 작은 판의 경계는 연구자마다 다르게 그리고, 뚜렷한 경계가 아닐 수 있습니다.<span class="tag">논쟁</span></p>
+  <div class="mbtn"><button data-mv="korea">한반도·일본 주변 보기</button></div>
+  </div>
+
+  <div class="step"><h3>⑤ 데이터로 확인하기: 지진·화산은 판 경계에 모여 있다</h3>
+  <p id="statLine"></p>
+  <p>판 경계에서 먼 화산도 있습니다. 예를 들어 <b>하와이</b>는 태평양판 한가운데 있는데, 땅속 깊은 곳의 뜨거운 곳(<b>열점</b>) 위를 판이 지나가면서 화산섬이 줄지어 생긴 것으로 설명합니다.</p>
+  <div class="mbtn"><button data-mv="ring">태평양 불의 고리 보기</button> <button data-mv="hawaii">하와이 보기</button></div>
+  </div>
+
+  <div class="quiz"><b>생각해 보기</b><br>
+  1. 2억 5천만 년 전 화면에서 남아메리카와 아프리카는 어떻게 붙어 있나요? 베게너의 어떤 증거와 연결되나요?<br>
+  2. 시간을 지금 쪽으로 움직이면서 인도가 어느 방향으로 움직이는지 살펴보세요. 인도가 아시아와 만난 곳에는 어떤 지형이 생겼나요?<br>
+  3. 대서양 중앙 해령 주변의 지진은 얕은 것이 많을까요, 깊은 것이 많을까요? 일본·남아메리카 서해안 주변과 비교해 보세요.<br>
+  4. 지진·화산 점이 판 경계에서 먼 곳에도 조금 있습니다. 어디인지 찾아보고 그 이유를 생각해 보세요.<br>
+  5. 한반도에서 일본보다 지진과 화산이 적은 까닭을 판의 위치로 설명해 보세요.</div>
+  <p class="note">참고: NASA Earth Observatory '알프레트 베게너', USGS 'This Dynamic Earth'(판 경계 종류, 대서양 중앙 해령·산안드레아스 속도, 인도-아시아 충돌), USGS 지진 FAQ, 미국 국립공원관리청(NPS) '초대륙 판게아', Bird(2003) PB2002, Müller et al.(2019) MULLER2019, USGS 일본 주변 지진 활동 보고서, 기상청 지진연보. 설명은 중학생 눈높이로 단순화했습니다.</p>
+</div></div>
+<div id="tip"></div>
+
+<script src="../assets/three.min.js"></script>
+<script src="../assets/textures.js"></script>
+<script src="../assets/globe.js"></script>
+<script src="../data/plates_coastlines.js"></script>
+<script src="../data/plates_layers.js"></script>
+<script>
+/* =========================================================
+   대륙 이동과 판 구조론
+   - 과거 해안선: GPlates Web Service, MULLER2019 (Müller et al. 2019), 0~250 Ma, 10 Ma 간격 (data/plates_coastlines.js)
+   - 판 경계: Bird (2003) PB2002, 지진: USGS(2000~2025, M6+), 화산: Smithsonian GVP 완신세 화산 (data/plates_layers.js)
+   ========================================================= */
+const C = window.DATA_PLATES_COAST, P = window.DATA_PLATES;
+const G = Globe.create({ start:{lat:15, lon:-30}, clouds:true, cloudOpacity:0.35, nightLights:false, spinSpeed:0.05 });
+const D2R = Math.PI/180;
+
+const S = { t:0, shown:0, play:0, playDir:-1, show:{bound:true,names:true,quake:true,volc:true,outline:false,city:true,grid:false}, kind:{D:true,C:true,T:true}, view:null };
+const KCOL = { D:'#37d0ff', C:'#ff4fa3', T:'#9dff5a' };
+const KNAME = { D:'발산 경계', C:'수렴 경계', T:'보존(변환) 경계' };
+const CLS = { OSR:'해령(바다의 발산 경계)', CRB:'대륙 열곡(대륙의 발산 경계)', SUB:'섭입대(해구)', OCB:'바다의 수렴 경계', CCB:'대륙의 수렴(충돌) 경계', OTF:'바다의 변환 단층', CTF:'대륙의 변환 단층' };
+
+/* ---------- 과거 해안선: 링 복원 ---------- */
+const TW = 2048, TH = 1024;
+const FR = {};   // time -> [{xs:Float32Array, ys, minx, maxx}]  (픽셀 좌표, 오프셋 0)
+C.times.forEach(t => {
+  FR[t] = C.rings[t].map(a => {
+    const n = a.length/2, xs = new Float32Array(n), ys = new Float32Array(n);
+    let x=0, y=0, mn=1e9, mx=-1e9;
+    for (let i=0;i<n;i++){ if(i===0){x=a[0];y=a[1];} else {x+=a[2*i];y+=a[2*i+1];}
+      const px=(x/C.scale+180)/360*TW, py=(90-y/C.scale)/180*TH; xs[i]=px; ys[i]=py; if(px<mn)mn=px; if(px>mx)mx=px; }
+    return {xs, ys, mn, mx};
+  });
+});
+function ringPath(ctx, r, off){
+  ctx.beginPath(); ctx.moveTo(r.xs[0]+off, r.ys[0]);
+  for (let i=1;i<r.xs.length;i++) ctx.lineTo(r.xs[i]+off, r.ys[i]);
+  ctx.closePath();
+}
+const OCEAN='#1d4a82', OCEAN2='#2a62a3', LAND='#cdb37a', LANDE='#a98f57';
+function drawPast(cv, t){
+  const ctx = cv.getContext('2d');
+  const g = ctx.createLinearGradient(0,0,0,TH); g.addColorStop(0,OCEAN); g.addColorStop(.5,OCEAN2); g.addColorStop(1,OCEAN);
+  ctx.fillStyle=g; ctx.fillRect(0,0,TW,TH);
+  ctx.fillStyle=LAND; ctx.strokeStyle=LAND; ctx.lineWidth=1.6; ctx.lineJoin='round';
+  for (const off of [-TW,0,TW]) for (const r of FR[t]) {
+    if (r.mx+off < 0 || r.mn+off > TW) continue;   // 날짜변경선 넘는 고리는 좌우로 한 번 더 그린다
+    ringPath(ctx, r, off); ctx.fill(); ctx.stroke();
+  }
+  // 해안선 테두리
+  ctx.strokeStyle=LANDE; ctx.lineWidth=1;
+  for (const off of [-TW,0,TW]) for (const r of FR[t]) { if (r.mx+off<0||r.mn+off>TW) continue; ringPath(ctx,r,off); ctx.stroke(); }
+}
+function makeLayer(r, transparent){
+  const cv = document.createElement('canvas'); cv.width=TW; cv.height=TH;
+  const tex = new THREE.CanvasTexture(cv); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 8;
+  const mat = new THREE.MeshPhongMaterial({ map:tex, shininess:10, specular:new THREE.Color(0x222222), transparent, opacity:1, depthWrite:!transparent });
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(r,128,96), mat);
+  mesh.visible=false; G.earthGroup.add(mesh);
+  return { cv, tex, mat, mesh, t:-1 };
+}
+const layA = makeLayer(1.0012, true), layB = makeLayer(1.0018, true);
+layA.mesh.renderOrder=1; layB.mesh.renderOrder=2;   // 투명 층 그리는 순서 고정
+function setLayer(L, t){ if (L.t!==t){ drawPast(L.cv,t); L.tex.needsUpdate=true; L.t=t; } }
+
+/* 현재 해안선 윤곽 (0 Ma, 같은 모델) */
+const outCv = document.createElement('canvas'); outCv.width=TW; outCv.height=TH;
+(function(){ const ctx=outCv.getContext('2d'); ctx.strokeStyle='rgba(255,255,255,.95)'; ctx.lineWidth=2.2; ctx.lineJoin='round';
+  for (const off of [-TW,0,TW]) for (const r of FR[0]) { if (r.mx+off<0||r.mn+off>TW) continue; ringPath(ctx,r,off); ctx.stroke(); } })();
+const outTex = new THREE.CanvasTexture(outCv); outTex.anisotropy=8;
+const outline = new THREE.Mesh(new THREE.SphereGeometry(1.0026,128,96), new THREE.MeshBasicMaterial({map:outTex, transparent:true, depthWrite:false, opacity:.85}));
+outline.visible=false; outline.renderOrder=3; G.earthGroup.add(outline);
+
+/* 보이는 시점 t(연속값)를 화면에 반영: t0 프레임 위에 t1 프레임을 비율만큼 겹친다(재생 중 부드럽게 바뀌게) */
+function render(t){
+  const t0 = Math.floor(t/10+1e-6)*10, t1 = Math.min(250, t0+10), k = (t - t0)/10;
+  if (t0 === 0 && k < 1e-3) { layA.mesh.visible=false; layB.mesh.visible=false; }
+  else if (t0 === 0) {                     // 지금 질감 위에 10 Ma 를 서서히
+    layA.mesh.visible=false; setLayer(layB, t1); layB.mesh.visible=true; layB.mat.opacity=k;
+  } else {
+    setLayer(layA, t0); layA.mesh.visible=true; layA.mat.opacity=1;
+    if (k > 1e-3 && t1 !== t0) { setLayer(layB, t1); layB.mesh.visible=true; layB.mat.opacity=k; } else layB.mesh.visible=false;
+  }
+  G.clouds.visible = t < 5 && S.show.cloudsOk !== false;
+  updateCities(t);
+}
+
+/* ---------- 판 경계 ---------- */
+const boundGroup = new THREE.Group(); G.earthGroup.add(boundGroup);
+const kindLines = {};
+['D','C','T'].forEach(k => {
+  const pos = [];
+  P.bounds.filter(b => b.k===k).forEach(b => {
+    const p=b.p;
+    for (let i=0;i<p.length-2;i+=2) {
+      // 한 걸음이 길면 큰원으로 나눠서 표면을 따라가게
+      const seg = G.greatCircle({lat:p[i+1],lon:p[i]}, {lat:p[i+3],lon:p[i+2]}, 1);
+      for (let j=0;j<seg.length-1;j++){ const a=G.ll2v(seg[j].lat,seg[j].lon,1.004), c=G.ll2v(seg[j+1].lat,seg[j+1].lon,1.004); pos.push(a.x,a.y,a.z,c.x,c.y,c.z); }
+    }
+  });
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos,3));
+  const ln = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({color:KCOL[k], transparent:true, opacity:.95}));
+  ln.renderOrder=4; boundGroup.add(ln); kindLines[k]=ln;
+});
+
+/* 판 이름표 (위치는 PB2002 판 다각형 안인지 tools/plates_build.py 에서 확인함) */
+const plateLabels = P.labels.map(([code,name,lat,lon]) => G.addLabel(lat, lon, name, {cls:'small', color:'#f4f7ff', dx:-20}));
+
+/* ---------- 점(지진·화산) 셰이더 ---------- */
+function pointsMat(shape){
+  return new THREE.ShaderMaterial({
+    transparent:true, depthWrite:false,
+    uniforms:{ uScale:{value:1} },
+    vertexShader:`attribute float size; attribute vec3 col; varying vec3 vC; uniform float uScale;
+      void main(){ vec4 mv=modelViewMatrix*vec4(position,1.); gl_PointSize=size*uScale/(-mv.z); gl_Position=projectionMatrix*mv; vC=col; }`,
+    fragmentShader: shape==='tri' ?
+     `varying vec3 vC; void main(){ vec2 p=gl_PointCoord; float y=p.y; float hw=(y-0.08)/0.84*0.48;
+        if(y<0.08||y>0.92||abs(p.x-.5)>hw) discard;
+        float hi=(y-0.25)/0.84*0.48*0.70; bool inner = y>0.25 && y<0.80 && abs(p.x-.5)<hi;
+        gl_FragColor=vec4(inner? vC : vC*0.25, 0.95); }` :
+     `varying vec3 vC; void main(){ float d=length(gl_PointCoord-.5); if(d>.5) discard;
+        gl_FragColor=vec4(d>.38? vC*0.3 : vC, 0.88); }`
+  });
+}
+function makePoints(list, r, sizeFn, colFn, shape){
+  const n=list.length, pos=new Float32Array(n*3), sz=new Float32Array(n), col=new Float32Array(n*3);
+  list.forEach((q,i) => { const v=G.ll2v(q[0],q[1],r); pos.set([v.x,v.y,v.z],i*3); sz[i]=sizeFn(q); const c=new THREE.Color(colFn(q)); col.set([c.r,c.g,c.b],i*3); });
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.BufferAttribute(pos,3)); geo.setAttribute('size',new THREE.BufferAttribute(sz,1)); geo.setAttribute('col',new THREE.BufferAttribute(col,3));
+  const pts=new THREE.Points(geo, pointsMat(shape)); G.earthGroup.add(pts); return pts;
+}
+const depthCol = d => d<70 ? '#ffd23f' : d<300 ? '#ff8a1f' : '#b98cff';
+// 큰 지진이 작은 지진을 가리지 않게 규모 큰 것부터 그린다
+const QS = P.quakes.slice().sort((a,b)=>b[3]-a[3]);
+const quakePts = makePoints(QS, 1.006, q => 0.009 + (q[3]-6)*0.0095, q => depthCol(q[2]), 'dot');
+const volcPts  = makePoints(P.volc, 1.008, () => 0.017, () => '#ff3b30', 'tri');
+quakePts.renderOrder=5; volcPts.renderOrder=6;
+function updScale(){ const s = innerHeight*Math.min(devicePixelRatio,2)/2/Math.tan(20*D2R); quakePts.material.uniforms.uScale.value=s; volcPts.material.uniforms.uScale.value=s; }
+addEventListener('resize', updScale); updScale();
+
+/* 위·경도선 */
+const grid = G.addGrid({step:30, opacity:.2}); grid.visible=false;
+
+/* ---------- 도시 (과거 위치) ---------- */
+const CITY_COL = ['#ff3b5c','#ffb000','#36e0c8','#7aa7ff','#c3ff3b','#ff7ad9'];
+const CT = P.cities.track, CN = P.cities.names;
+const cities = CN.map((n,i) => {
+  const g = new THREE.Group();
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.014,16,12), new THREE.MeshBasicMaterial({color:CITY_COL[i]}));
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.018,0.024,32), new THREE.MeshBasicMaterial({color:CITY_COL[i],side:THREE.DoubleSide,transparent:true,opacity:.9}));
+  g.add(m); g.add(ring); G.earthGroup.add(g);
+  const L = G.addLabel(CT['0'][i][1], CT['0'][i][0], n, {color:CITY_COL[i]});
+  return { n, i, g, m, ring, L, lat:0, lon:0 };
+});
+function cityPos(i, t){
+  const t0=Math.floor(t/10+1e-6)*10, t1=Math.min(250,t0+10), k=(t-t0)/10;
+  const a=CT[t0][i], b=CT[t1][i];
+  let dl=b[0]-a[0]; if (dl>180) dl-=360; if (dl<-180) dl+=360;
+  let lon=a[0]+dl*k; lon=((lon+540)%360)-180;
+  return { lon, lat:a[1]+(b[1]-a[1])*k };
+}
+function updateCities(t){
+  cities.forEach(c => {
+    const p=cityPos(c.i,t); c.lat=p.lat; c.lon=p.lon;
+    const v=G.ll2v(p.lat,p.lon,1.014); c.m.position.copy(v); c.ring.position.copy(v); c.ring.lookAt(v.clone().multiplyScalar(2));
+    c.L.setPos(p.lat,p.lon);
+  });
+}
+const cityT = document.getElementById('cityT');
+function fmtLat(v){ return Math.abs(v).toFixed(0)+'°'+(v>=0?'N':'S'); }
+function fmtLon(v){ return Math.abs(v).toFixed(0)+'°'+(v>=0?'E':'W'); }
+function updateCityTable(){
+  const t = S.t;
+  cityT.innerHTML = '<tr><th>도시</th><th class="n">지금</th><th class="n">'+(t? tLabel(t) : '선택한 시점')+'</th></tr>' +
+    cities.map(c => { const now=CT['0'][c.i], p=CT[t][c.i];
+      return `<tr class="click" data-i="${c.i}" title="누르면 지구본이 이 위치로 이동합니다"><td><span class="dot" style="background:${CITY_COL[c.i]}"></span>${c.n}</td><td class="n">${fmtLat(now[1])}</td><td class="n">${fmtLat(p[1])} ${fmtLon(p[0])}</td></tr>`; }).join('');
+}
+cityT.addEventListener('click', e => {
+  const tr=e.target.closest('tr[data-i]'); if(!tr) return;
+  const c=cities[+tr.dataset.i]; stopSpin(); setShow('city',true); G.flyTo(c.lat, c.lon, 3.4);
+  showInfo(`${c.n} 자리의 땅`, `<p>지금 ${c.n}이 있는 땅은 ${tLabel(S.t)}에 위도 ${fmtLat(c.lat)}, 경도 ${fmtLon(c.lon)} 부근에 있었던 것으로 계산됩니다(MULLER2019 모델). 시간 슬라이더를 움직이며 이 점이 어떻게 움직이는지 따라가 보세요.</p>`, SRC.coast);
+});
+
+/* ---------- 시간 표시 ---------- */
+function tLabel(t){
+  if (t===0) return '지금';
+  const e=Math.floor(t/100), m=t%100;
+  return '약 ' + (e? e+'억 ' : '') + (m? (m%10===0? (m/10)+'천만 ' : m+'00만 ') : '') + '년 전';
+}
+// 지질 시대 경계(국제층서위원회 ICS 연대표): 신생대/중생대 66.0 Ma, 쥐라기/트라이아스기 201.4 Ma, 백악기/쥐라기 약 145 Ma, 중생대 시작 251.9 Ma
+function era(t){
+  if (t===0) return '신생대 (현재)';
+  if (t<66) return '신생대';
+  if (t<145) return '중생대 백악기';
+  if (t<201.4) return '중생대 쥐라기';
+  if (t<251.9) return '중생대 트라이아스기';
+  return '고생대 페름기';
+}
+const SRC = {
+  coast:'출처: 과거 해안선 — GPlates 웹 서비스(gws.gplates.org), MULLER2019 모델: Müller et al. (2019) Tectonics 38, 1884–1907, doi:10.1029/2018TC005462 (모델 자료 CC BY 4.0). 10 Ma 간격 자료를 줄여(단순화) 그렸습니다. 지질 시대: 국제층서위원회(ICS) 연대표.',
+  bound:'출처: 판 경계 — Bird, P. (2003) An updated digital model of plate boundaries, G³ 4(3):1027, doi:10.1029/2001GC000252 (경계 종류는 PB2002_steps 분류: 해령·대륙 열곡=발산, 섭입대·수렴=수렴, 변환 단층=보존). 지진 — USGS 지진 목록(earthquake.usgs.gov, 2000~2025년, 규모 6 이상). 화산 — Smithsonian Global Volcanism Program, Volcanoes of the World 완신세 화산 목록(2026-12-03 받음).',
+};
+
+/* ---------- 설명 패널 ---------- */
+const infoEl = document.getElementById('info');
+function showInfo(h, body, src){ infoEl.innerHTML = `<h3>${h}</h3>${body}<p class="src">${src||''}</p>`; }
+
+const TINFO = {
+  0:  ['지금의 지구', '<p>지금의 실제 지구 모습입니다. <b>판 경계</b>(색깔 선)와 <b>규모 6 이상 지진</b>(점), <b>화산</b>(빨간 삼각형)이 어디에 모여 있는지 보세요. 특히 태평양 둘레를 따라 점과 삼각형이 고리처럼 이어집니다.</p><p><b>관찰</b> 슬라이더를 왼쪽 끝(2억 5천만 년 전)으로 옮긴 뒤 ▶ 재생을 눌러 보세요.</p>'],
+  50: ['약 5천만 년 전', '<p>인도가 아시아와 만나는 무렵입니다. USGS는 인도와 아시아의 충돌을 약 5천만 년 전으로 설명하며, 이 충돌로 히말라야와 티베트 고원이 솟아올랐습니다. 노란 점(뭄바이 자리의 땅)이 어디에 있는지 확인해 보세요.</p>'],
+  100:['약 1억 년 전 (공룡이 살던 중생대 백악기)', '<p>남아메리카와 아프리카가 이미 떨어져 남대서양이 생겼습니다. 인도는 아직 남쪽 바다에 떨어져 있습니다. <b>현재 해안선 윤곽</b>을 켜고 지금의 대륙 자리와 비교해 보세요.</p>'],
+  200:['약 2억 년 전: 판게아가 갈라지기 시작', '<p>트라이아스기 말, 하나로 붙어 있던 판게아가 갈라지기 시작한 무렵입니다. 북아메리카와 아프리카 사이부터 벌어지기 시작해 나중에 대서양이 됩니다.</p>'],
+  250:['약 2억 5천만 년 전: 판게아', '<p>거의 모든 대륙이 <b>판게아</b>라는 하나의 큰 대륙으로 모여 있던 시기(트라이아스기가 시작될 무렵)입니다. 남아메리카와 아프리카가 맞붙어 있는 모습을 확인해 보세요. 베게너가 해안선 모양이 맞는다고 한 바로 그 부분입니다.</p><p>이 모델(MULLER2019)은 2억 5천만 년 전까지만 계산합니다.</p>'],
+};
+function timeInfo(t){
+  const it = TINFO[t];
+  const seoul = CT[t][0];
+  const extra = t ? `<p>서울 자리의 땅(빨간 점): 위도 ${fmtLat(seoul[1])}. 지금(37.6°N)과 비교해 보세요.</p>` : '';
+  if (it) showInfo(it[0], it[1]+extra, t? SRC.coast : SRC.bound);
+  else showInfo(`${tLabel(t)} (${era(t)})`, `<p>화면의 땅 모양은 MULLER2019 모델이 계산한 ${tLabel(t)}의 해안선입니다. 그때의 바다 높이와 지형은 지금과 달라서 해안선 모양도 지금과 다릅니다.</p>${extra}`, SRC.coast);
+}
+
+/* ---------- 시점 이동 ---------- */
+const VIEWS = {
+  ring:  {lat:10, lon:-170, d:5.2, h:'태평양 불의 고리', b:'태평양 둘레를 따라 지진과 화산이 고리처럼 이어진 곳입니다. 바다 판이 다른 판 밑으로 가라앉는 <b>섭입대</b>(분홍 선)가 많습니다. USGS에 따르면 세계에서 가장 큰 지진의 약 81%가 이 환태평양 지진대에서 일어납니다. 섭입대에서 대륙 쪽으로 갈수록 지진이 깊어지는(노랑→주황→보라) 모습도 찾아보세요.'},
+  mar:   {lat:5, lon:-30, d:4.4, h:'대서양 중앙 해령', b:'대서양 한가운데를 남북으로 지나는 바다 밑 산맥으로, 두 판이 서로 멀어지는 <b>발산 경계</b>(하늘색 선)입니다. USGS에 따르면 평균 1년에 약 2.5 cm씩 벌어집니다. 지진은 대부분 얕은 곳(노란 점)에서 일어납니다. 시간을 과거로 돌리면 대서양이 점점 좁아지는 것을 볼 수 있습니다.'},
+  hima:  {lat:30, lon:84, d:3.6, h:'히말라야', b:'인도판과 유라시아판이 부딪치는 <b>대륙과 대륙의 수렴 경계</b>입니다. USGS에 따르면 약 5천만 년 전부터 인도가 아시아와 부딪치며 히말라야와 티베트 고원이 솟아올랐고, 높아진 것은 대부분 최근 1천만 년 동안입니다. 바다 판이 가라앉는 곳이 아니어서 이 주변에는 화산이 드뭅니다.'},
+  eaf:   {lat:0, lon:37, d:3.6, h:'동아프리카 열곡대', b:'아프리카 대륙이 갈라지고 있는 <b>대륙의 발산 경계(열곡)</b>입니다. 이 자료(PB2002)는 이곳을 누비아(아프리카)판과 소말리아판의 경계로 그립니다. USGS는 이곳에서 새로운 확장 중심(새 바다가 생길 수 있는 곳)이 만들어지고 있을 수 있다고 설명합니다. 길게 늘어선 화산(삼각형)도 찾아보세요.'},
+  andes: {lat:-18, lon:-72, d:3.8, h:'안데스 산맥과 페루-칠레 해구', b:'바다 판인 나스카판이 대륙 판인 남아메리카판 밑으로 가라앉는 <b>섭입대</b>입니다. 해구가 생기고, 위에 올라탄 남아메리카판이 들어 올려져 안데스 산맥과 화산이 생겼습니다(USGS). 해안에서 대륙 안쪽으로 갈수록 지진이 깊어지는 것을 확인해 보세요.'},
+  sanand:{lat:36, lon:-120, d:3.4, h:'산안드레아스 단층', b:'태평양판과 북아메리카판이 옆으로 엇갈리는 <b>보존 경계(변환 단층)</b>입니다(연두색 선). USGS에 따르면 약 1천만 년 동안 평균 1년에 약 5 cm씩 미끄러졌습니다. 땅이 새로 생기거나 없어지지 않아 화산은 거의 없지만 지진은 자주 일어납니다.'},
+  korea: {lat:36, lon:133, d:3.2, h:'한반도와 일본 주변', b:'일본 동쪽 일본 해구에서는 태평양판이, 남쪽 난카이 해곡에서는 필리핀해판이 섭입합니다. 그래서 일본에는 큰 지진과 화산이 많습니다. 한반도는 판 경계에서 떨어진 판 안쪽에 있어 큰 지진이 드문 편이지만, 2016년 경주(규모 5.8)·2017년 포항(규모 5.4) 지진처럼 지진이 일어나기도 합니다. 한라산·울릉도·백두산 같은 화산도 표시됩니다.<br><span class="tag">논쟁</span> 한반도 서쪽 바다를 지나는 선은 PB2002 모델이 그린 아무르판–유라시아판 경계로, 학자마다 다르게 긋는 경계입니다.'},
+  hawaii:{lat:20, lon:-160, d:4.2, h:'하와이: 판 한가운데의 화산', b:''},
+};
+VIEWS.hawaii.b = `하와이는 태평양판 한가운데 있습니다. 이 자료로 계산하면 킬라우에아 화산에서 가장 가까운 판 경계까지 약 ${P.stat.hawaiiKm.toLocaleString()} km입니다. 판 경계가 아닌데도 화산이 있는 까닭은 땅속 깊은 곳의 뜨거운 곳(<b>열점</b>) 위를 판이 지나가며 화산섬이 차례로 생겼기 때문이라고 설명합니다(USGS).`;
+const VSRC = {
+  ring:'출처: USGS 지진 FAQ "Where do earthquakes occur?" (가장 큰 지진의 약 81%). ', mar:'출처: USGS This Dynamic Earth (평균 확장 속도 약 2.5 cm/년). ',
+  hima:'출처: USGS This Dynamic Earth (인도-아시아 충돌 약 5천만 년 전). ', eaf:'출처: USGS This Dynamic Earth (동아프리카 열곡대). ',
+  andes:'출처: USGS This Dynamic Earth (바다 판-대륙 판 수렴). ', sanand:'출처: USGS This Dynamic Earth (산안드레아스, 약 5 cm/년). ',
+  korea:'출처: USGS Seismicity of the Earth 1900–2007, Japan and Vicinity(일본의 네 판), 기상청 지진연보(한반도 지진). ', hawaii:'출처: USGS This Dynamic Earth "Hotspots", 거리는 PB2002 경계로 계산. '
+};
+function goView(k){
+  const v=VIEWS[k]; S.view=k; stopSpin();
+  if (S.t!==0) setTime(0);
+  G.flyTo(v.lat, v.lon, v.d);
+  document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on', b.dataset.v===k));
+  showInfo(v.h, `<p>${v.b}</p>`, VSRC[k] + SRC.bound);
+}
+
+const kmF = v => (Math.round(v/1000)*1000).toLocaleString();   // 1,000 km 단위로 반올림
+/* ---------- 데이터 통계 (tools/plates_build.py 에서 계산) ---------- */
+(function(){
+  const st=P.stat, rows=['100','200','300','500'].map(d=>{
+    const q=st.near[d][0]/st.qTotal*100, v=st.near[d][1]/st.vTotal*100;
+    return `<tr><td>${d} km 안</td><td class="n">${q.toFixed(0)}%<div class="bar"><i style="width:${q}%;background:#ff8a1f"></i></div></td><td class="n">${v.toFixed(0)}%<div class="bar"><i style="width:${v}%;background:#ff3b30"></i></div></td></tr>`;}).join('');
+  document.getElementById('stat').innerHTML = `<table class="t"><tr><th>판 경계에서</th><th class="n">지진 ${st.qTotal.toLocaleString()}개</th><th class="n">화산 ${st.vTotal.toLocaleString()}개</th></tr>${rows}</table>
+   <div class="note">지진: 2000~2025년 규모 6 이상(USGS). 화산: 완신세 화산(GVP). 거리는 각 점에서 가장 가까운 PB2002 판 경계까지 잰 값입니다. 섭입대의 화산은 해구에서 100~300 km쯤 떨어져 줄지어 있어서 화산 비율은 거리가 멀어질수록 커집니다.</div>`;
+  const q2=st.near['200'][0], v3=st.near['300'][1];
+  document.getElementById('statLine').innerHTML = `이 페이지의 자료로 직접 세어 보면, 2000~2025년에 일어난 규모 6 이상 지진 ${st.qTotal.toLocaleString()}개 중 <b>${q2.toLocaleString()}개(${(q2/st.qTotal*100).toFixed(0)}%)</b>가 판 경계에서 200 km 안에서 일어났습니다. 완신세 화산 ${st.vTotal.toLocaleString()}개 중 <b>${v3.toLocaleString()}개(${(v3/st.vTotal*100).toFixed(0)}%)</b>는 판 경계에서 300 km 안에 있습니다. USGS는 세계에서 가장 큰 지진의 약 81%가 태평양 둘레(환태평양 지진대)에서 일어난다고 설명합니다.`;
+  const km=P.boundKm;
+  document.getElementById('kmLine').textContent = `이 자료(PB2002)에서 잰 경계 길이: 발산 약 ${kmF(km.D)} km, 수렴 약 ${kmF(km.C)} km, 보존 약 ${kmF(km.T)} km. (경계 한 줄 안에서도 구간마다 종류가 바뀔 수 있어, 구간별로 나누어 색을 칠했습니다.)`;
+})();
+
+/* ---------- 보이기 ---------- */
+function applyShow(){
+  const now = S.t === 0 && !S.anim;
+  boundGroup.visible = S.show.bound && now;
+  ['D','C','T'].forEach(k => kindLines[k].visible = S.kind[k]);
+  plateLabels.forEach(L => L.visible = S.show.names && now);
+  quakePts.visible = S.show.quake && now;
+  volcPts.visible = S.show.volc && now;
+  outline.visible = S.show.outline;
+  cities.forEach(c => { c.g.visible = S.show.city; c.L.visible = S.show.city; });
+  grid.visible = S.show.grid;
+  document.getElementById('past-note').style.display = now ? 'none' : 'block';
+  ['bound','names','quake','volc'].forEach(k => document.querySelector(`[data-s=${k}]`).disabled = !now);
+}
+function setShow(k, v){ S.show[k]=v; document.querySelector(`[data-s=${k}]`).classList.toggle('on', v); applyShow(); }
+const SHOWINFO = {
+  bound:['판 경계', '<p>색깔 선은 지금의 판 경계입니다. <b style="color:#37d0ff">하늘색</b>=발산(멀어짐), <b style="color:#ff4fa3">분홍</b>=수렴(다가옴), <b style="color:#9dff5a">연두</b>=보존(엇갈림). 오른쪽 범례 버튼으로 종류별로 켜고 끌 수 있습니다.</p>'],
+  quake:['큰 지진의 위치', '<p>2000~2025년에 일어난 규모 6 이상 지진입니다. 점이 클수록 규모가 크고, 색은 진원 깊이입니다. 깊은 지진(보라)은 바다 판이 가라앉는 섭입대 근처에서만 나타납니다. 점 위에 마우스를 올리면 정보가 보입니다.</p>'],
+  volc:['화산의 위치', '<p>약 1만 년 안(완신세)에 활동한 것으로 알려진 화산입니다. 대부분 판 경계, 특히 섭입대를 따라 줄지어 있습니다. 하와이처럼 판 한가운데 있는 화산도 있습니다.</p>'],
+  outline:['현재 해안선 윤곽', '<p>흰 선은 지금 대륙의 해안선(같은 모델의 0 Ma)입니다. 과거 시점에서 켜면 그때의 대륙(갈색)과 지금 자리가 얼마나 다른지 비교할 수 있습니다.</p>'],
+  city:['도시 위치', '<p>지금 도시가 있는 땅이 그 시점에 어디 있었는지 계산한 점입니다. 아래 ⑤ 표에서 위도를 비교해 보세요.</p>'],
+};
+
+/* ---------- 시간 조작 ---------- */
+const trEl=document.getElementById('tr');
+function setTime(t, quiet){
+  S.t = t; S.shown = t; S.anim=false;
+  trEl.value = 250 - t;
+  document.getElementById('tVal').textContent = tLabel(t);
+  document.getElementById('tEra').textContent = era(t);
+  document.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('on', +b.dataset.t===t));
+  render(t); applyShow(); updateCityTable();
+  if (!quiet) timeInfo(t);
+}
+trEl.addEventListener('input', () => { stopPlay(); setTime(250 - +trEl.value); });
+document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { stopPlay(); setTime(+b.dataset.t); });
+const playF=document.getElementById('playF'), playB=document.getElementById('playB');
+function stopPlay(){ S.play=0; S.anim=false; playF.classList.remove('on'); playB.classList.remove('on'); playF.textContent='▶ 과거 → 지금'; playB.textContent='◀ 지금 → 과거'; }
+function startPlay(dir){
+  if (S.play===dir){ stopPlay(); setTime(Math.round(S.shown/10)*10); return; }
+  stopPlay(); S.play=dir;
+  if (dir<0 && S.t===0) setTime(250, true);
+  if (dir>0 && S.t===250) setTime(0, true);
+  (dir<0?playF:playB).classList.add('on'); (dir<0?playF:playB).textContent='■ 멈춤';
+  S.hold=0.6;
+}
+playF.onclick = () => startPlay(-1);    // 과거 → 지금 (t 감소)
+playB.onclick = () => startPlay(1);     // 지금 → 과거 (t 증가)
+
+/* 재생: 한 프레임(10 Ma)마다 0.8초 머물고 0.6초 동안 다음 프레임으로 넘어간다 */
+const HOLD=0.8, MOVE=0.6;
+G.onFrame(dt => {
+  if (!S.play) return;
+  if (S.hold>0){ S.hold-=dt; return; }
+  S.anim = true;
+  let t = S.shown + S.play*10*dt/MOVE;
+  const target = S.t + S.play*10;
+  if ((S.play<0 && t<=target) || (S.play>0 && t>=target)) {
+    t = target; S.t = target; S.shown = target; S.anim=false; S.hold=HOLD;
+    trEl.value = 250 - t;
+    document.getElementById('tVal').textContent = tLabel(t);
+    document.getElementById('tEra').textContent = era(t);
+    document.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('on', +b.dataset.t===t));
+    render(t); applyShow(); updateCityTable(); timeInfo(t);
+    if (t===0 || t===250) stopPlay();
+    return;
+  }
+  S.shown = t; render(t); applyShow();
+});
+
+/* ---------- 버튼 연결 ---------- */
+document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => {
+  const k=b.dataset.s; setShow(k, !S.show[k]);
+  if (S.show[k] && SHOWINFO[k]) showInfo(SHOWINFO[k][0], SHOWINFO[k][1], k==='outline'||k==='city'? SRC.coast : SRC.bound);
+});
+document.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
+  const k=b.dataset.k; S.kind[k]=!S.kind[k]; b.classList.toggle('on', S.kind[k]);
+  if (!S.show.bound) setShow('bound', true); applyShow();
+  const ex = {D:'대서양 중앙 해령, 동아프리카 열곡대', C:'일본 해구, 페루-칠레 해구, 히말라야', T:'산안드레아스 단층, 해령을 엇갈리게 끊는 짧은 단층들'}[k];
+  showInfo(KNAME[k] + (S.kind[k]?' 켬':' 끔'), `<p>예: ${ex}. 이 자료에서 잰 ${KNAME[k]} 길이는 약 ${kmF(P.boundKm[k])} km입니다.</p>`, SRC.bound);
+});
+document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => goView(b.dataset.v));
+const spinBtn=document.getElementById('spin');
+function stopSpin(){ G.setSpin(false); spinBtn.classList.remove('on'); }
+spinBtn.onclick = () => { const v=!G.getSpin(); G.setSpin(v); spinBtn.classList.toggle('on', v); };
+
+/* 원리 창 */
+const modal = document.getElementById('modal');
+const closeM = () => modal.classList.remove('open');
+document.getElementById('why').onclick = () => modal.classList.add('open');
+document.getElementById('mclose').onclick = closeM;
+modal.addEventListener('click', e => { if (e.target === modal) closeM(); });
+addEventListener('keydown', e => { if (e.key === 'Escape') closeM(); });
+document.getElementById('m250').onclick = () => { stopPlay(); setTime(250); G.flyTo(0, 0, 4.4); stopSpin(); closeM(); };
+document.getElementById('mOutline').onclick = () => { setShow('outline', true); if (S.t===0){ setTime(250); } G.flyTo(0, 0, 4.4); stopSpin(); closeM(); showInfo(SHOWINFO.outline[0], SHOWINFO.outline[1], SRC.coast); };
+document.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => { stopPlay(); goView(b.dataset.mv); closeM(); });
+
+/* ---------- 마우스 올리면 지진·화산 정보 ---------- */
+const tip=document.getElementById('tip');
+const KO_VOLC = { Changbaishan:'백두산', Halla:'한라산', Ulleungdo:'울릉도', Fujisan:'후지산' };
+G.onHover(e => {
+  tip.style.display='none';
+  if (S.t!==0 || S.anim || !(S.show.quake||S.show.volc)) return;
+  const h=G.pick(e); if(!h) return;
+  const lim = 0.9 * G.camera.position.z/4.4;   // 확대할수록 좁게 찾는다(도)
+  const c=Math.cos(h.lat*D2R);
+  let best=null, bd=lim*lim;
+  const test=(lat,lon,o)=>{ let dl=lon-h.lon; if(dl>180)dl-=360; if(dl<-180)dl+=360; const d=(lat-h.lat)**2+(dl*c)**2; if(d<bd){bd=d;best=o;} };
+  if (S.show.volc) P.volc.forEach(v=>test(v[0],v[1],{v}));
+  if (S.show.quake) P.quakes.forEach(q=>test(q[0],q[1],{q}));
+  if (!best) return;
+  tip.innerHTML = best.v ? `▲ <b>${KO_VOLC[best.v[2]] ? KO_VOLC[best.v[2]]+' · ' : ''}${best.v[2]}</b> (${best.v[3]})<br>${best.v[4]}` :
+    `● ${best.q[4]}년 규모 <b>${best.q[3].toFixed(1)}</b><br>진원 깊이 ${best.q[2]} km`;
+  tip.style.left=e.clientX+14+'px'; tip.style.top=e.clientY+14+'px'; tip.style.display='block';
+});
+
+/* 시작 */
+setTime(0);
+showInfo('대륙 이동과 판 구조론', '<p>지금 지구의 <b>판 경계</b>(색깔 선), <b>큰 지진</b>(점), <b>화산</b>(빨간 삼각형)이 보입니다. 점과 삼각형이 선을 따라 모여 있나요?</p><p>오른쪽 <b>① 시간 여행</b>에서 "2억 5천만 년 전"을 누르거나 ▶ 재생으로 대륙이 움직인 모습을 보세요. 과거 화면은 모델로 계산한 해안선이며 단순화했습니다.</p>', SRC.bound);
+</script>
+</body>
+</html>

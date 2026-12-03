@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>해수면 상승과 빙하 감소</title>
+<link rel="stylesheet" href="../assets/common.css">
+<style>
+.riseBox{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+#riseVal{font-size:24px;font-weight:700;color:#7fd0ff}
+#riseNote{font-size:11.5px;color:var(--sub);text-align:right}
+.sl{position:relative;padding-bottom:12px}
+.ticks{position:absolute;left:0;right:0;bottom:0;height:12px;pointer-events:none}
+.ticks i{position:absolute;bottom:0;width:3px;height:10px;border-radius:2px;transform:translateX(-50%)}
+.ticks b{position:absolute;bottom:2px;height:6px;border-radius:3px;opacity:.75}
+.scale{display:flex;justify-content:space-between;font-size:10.5px;color:var(--sub);margin-top:2px}
+#area{font-size:12px;margin:6px 0 0;line-height:1.5}
+#area b{color:#7fd0ff}
+.warnbox{border:1px solid rgba(255,179,71,.55);background:rgba(255,179,71,.1);border-radius:8px;padding:7px 9px;font-size:11.5px;line-height:1.5;margin-top:8px}
+.warnbox b{color:var(--warn)}
+.ice{display:grid;grid-template-columns:76px 1fr 44px;gap:2px 6px;align-items:center;font-size:12px}
+.ice span.v{text-align:right;font-variant-numeric:tabular-nums}
+.ice input{margin:0}
+#iceSum{font-size:12px;margin-top:4px;line-height:1.5}
+#marks td{cursor:pointer}
+.flood{color:#ff6b6b;font-weight:700}
+.safe{color:var(--sub)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11px;color:var(--sub);margin-top:6px}
+.legend span{display:inline-flex;align-items:center;gap:4px}
+.legend i{display:inline-block;width:12px;height:10px;border-radius:2px}
+.cmp{display:flex;gap:8px;margin:6px 0}
+.cmp div{flex:1;border-radius:8px;padding:7px 9px;font-size:12.5px}
+.cmp .a{background:rgba(92,200,255,.12);border:1px solid rgba(92,200,255,.4)}
+.cmp .b{background:rgba(255,179,71,.12);border:1px solid rgba(255,179,71,.4)}
+table.t th{color:var(--sub);font-weight:400;font-size:11px}
+@media(max-width:820px){.cmp{flex-direction:column}}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div class="panel" id="title">
+  <a class="home" href="../index.html">← 처음 화면</a>
+  <h1>해수면 상승과 빙하 감소</h1>
+  <p>지구본을 끌어서 돌리고, 휠로 확대·축소합니다. 오른쪽 슬라이더로 바닷물 높이를 올리면, 지금 고도가 그보다 낮은 땅이 <b style="color:#4fb3ff">파란색</b>으로 칠해집니다. 빙하가 얼마나 녹으면 바다가 얼마나 오르는지도 연결해 볼 수 있습니다.</p>
+  <button class="primary" id="why" style="margin-top:8px;width:100%">📘 원리 알아보기</button>
+</div>
+
+<div class="panel" id="ctrl">
+  <h2>① 해수면 상승량</h2>
+  <div class="riseBox"><span id="riseVal">0.0 m</span><span id="riseNote">지금(기준)</span></div>
+  <div class="sl"><input type="range" id="rise" min="0" max="1000" step="1" value="0"><div class="ticks" id="ticks"></div></div>
+  <div class="scale"><span>0</span><span>1 m</span><span>5</span><span>20</span><span>40</span><span>70 m</span></div>
+  <div class="note">눈금은 고르지 않습니다(작은 값을 고르기 쉽게 앞쪽을 넓혔습니다).</div>
+  <div class="row" style="margin-top:6px">
+    <button data-p="0">지금</button>
+    <button data-p="0.62" title="IPCC AR6 SSP1-2.6, 2100년 가능성 높은 범위 0.32~0.62 m의 윗값">2100 낮은 배출</button>
+    <button data-p="1.01" title="IPCC AR6 SSP5-8.5, 2100년 가능성 높은 범위 0.63~1.01 m의 윗값">2100 높은 배출</button>
+    <button data-p="2" title="IPCC AR6: 가능성은 낮지만 배제할 수 없는 값(2100년 약 2 m)">2 m</button>
+    <button data-m="1,0,0">그린란드 전부</button>
+    <button data-m="0,1,0">남극 전부</button>
+    <button data-m="1,1,1">모든 빙하</button>
+    <button id="play">▶ 서서히 오르기</button>
+  </div>
+  <div id="area"></div>
+  <div class="legend">
+    <span><i style="background:#2f9bff"></i>잠기는 땅</span>
+    <span><i style="background:#ff9a3c"></i>다음 5 m 안에 잠길 땅</span>
+    <span><i style="background:#ffd34d"></i>그린란드 빙상</span>
+    <span><i style="background:#c08bff"></i>남극 빙상</span>
+  </div>
+  <div class="warnbox"><b>단순 모형입니다.</b> 고도 자료는 약 18 km 간격(1/6°)으로 뽑은 한 점의 값이고 1 m 단위라서, <b>1 m 이하의 상승은 지도에 거의 나타나지 않습니다.</b> 둑·방조제(네덜란드 등), 땅이 가라앉는 현상(지반 침하), 지역마다 다른 해수면 변화, 폭풍 해일은 넣지 않았습니다. 이미 해수면보다 낮은 땅은 자료에서 바다와 구분되지 않아 칠해지지 않습니다.</div>
+
+  <h2>② 표식 (누르면 슬라이더 이동)</h2>
+  <table class="t" id="marks"></table>
+  <div class="note">2100년 값은 1995~2014년 평균 대비 '가능성 높은(likely)' 범위입니다. 누르면 범위의 윗값으로 갑니다.</div>
+
+  <h2>③ 빙하가 얼마나 녹으면?</h2>
+  <div class="ice">
+    <span style="color:#ffd34d">그린란드</span><input type="range" id="mG" min="0" max="100" value="0"><span class="v" id="mGv">0%</span>
+    <span style="color:#c08bff">남극</span><input type="range" id="mA" min="0" max="100" value="0"><span class="v" id="mAv">0%</span>
+    <span style="color:#8fe3c4">산악 빙하</span><input type="range" id="mM" min="0" max="100" value="0"><span class="v" id="mMv">0%</span>
+  </div>
+  <div id="iceSum"></div>
+  <div class="note">녹은 비율 × 그 얼음이 다 녹을 때의 상승량(그린란드 7.4 m, 남극 58 m, 산악 빙하 0.32 m)을 더한 값입니다. 바닷물이 따뜻해져 늘어나는 부피(열팽창)는 여기 들어 있지 않습니다.</div>
+
+  <h2>④ 해안 도시 <span style="font-weight:400;color:var(--sub);font-size:11px">· 누르면 이동</span></h2>
+  <table class="t" id="cities"></table>
+  <div class="note">'자료상 고도'는 도시 좌표에서 가장 가까운 격자점(바다면 바로 옆 육지 격자점)의 ETOPO1 값입니다. 격자 한 점의 값이라 실제 도시의 고도와 다를 수 있습니다.</div>
+
+  <h2>⑤ 보이는 것</h2>
+  <div class="row">
+    <button class="on" data-t="flood">잠기는 땅</button>
+    <button class="on" data-t="low">다음 5 m</button>
+    <button class="on" data-t="iceG">그린란드 빙상</button>
+    <button class="on" data-t="iceA">남극 빙상</button>
+    <button class="on" data-t="city">도시</button>
+    <button data-t="cloud">구름</button>
+    <button data-t="grid">위·경도선</button>
+    <button class="on" id="spin">자동 회전</button>
+  </div>
+
+  <h2>⑥ 시점 이동</h2>
+  <div class="row">
+    <button data-v="bd">방글라데시</button>
+    <button data-v="nl">네덜란드</button>
+    <button data-v="gulf">미국 걸프 연안</button>
+    <button data-v="kr">한반도 서해안</button>
+    <button data-v="cn">장강 삼각주</button>
+    <button data-v="sea">동남아시아</button>
+    <button data-v="gl">그린란드</button>
+    <button data-v="aa">남극</button>
+  </div>
+</div>
+
+<div class="panel" id="info"><h3>자료를 불러오는 중…</h3></div>
+
+<div class="modal" id="modal"><div class="mbox">
+  <button class="close" id="mclose">✕ 닫기</button>
+  <h2>해수면은 왜, 얼마나 오를까?</h2>
+  <p class="lead">차례대로 읽고, 아래 버튼으로 지구본에서 직접 확인해 보세요.</p>
+
+  <div class="step"><h3>① 해수면이 오르는 두 가지 큰 원인</h3>
+    <div class="cmp">
+      <div class="a"><b>육지의 얼음이 녹아 바다로</b><br>그린란드·남극을 덮은 두꺼운 얼음(빙상)과 높은 산의 빙하가 녹은 물이 바다로 흘러 들어가면 바닷물의 양 자체가 늘어납니다.</div>
+      <div class="b"><b>바닷물이 따뜻해져 부피가 늘어남(열팽창)</b><br>물은 따뜻해지면 조금 부풀어 오릅니다. 바다는 아주 깊고 넓어서, 조금씩만 부풀어도 해수면이 눈에 띄게 오릅니다.</div>
+    </div>
+    <p>IPCC(기후변화에 관한 정부 간 협의체) 제6차 보고서는 <b>1971~2018년</b> 해수면 상승의 <b>50%는 열팽창</b>, <b>22%는 산악 빙하</b>, <b>20%는 빙상</b>, <b>8%는 육지에 저장된 물의 변화</b> 때문이라고 평가했습니다. 또 빙상이 잃는 얼음의 속도는 1992~1999년보다 2010~2019년에 4배 빨라졌습니다.</p>
+  </div>
+
+  <div class="step"><h3>② 바다 얼음과 육지 얼음은 다르다</h3>
+    <p>음료 잔에 띄운 얼음이 녹아도 잔의 물 높이는 거의 그대로입니다. 얼음이 이미 물에 떠 있으면서 자기 무게만큼 물을 밀어내고 있기 때문입니다. 북극 바다를 덮은 <b>바다 얼음(해빙)</b>이 바로 이런 경우라서, 녹아도 해수면을 <b>거의</b> 올리지 않습니다. (바다 얼음은 짠물이 아닌 민물에 가까워서 녹으면 아주 조금은 올립니다.)</p>
+    <p>반면 <b>땅 위에 있는 얼음</b>은 잔 밖에 있던 얼음을 잔에 넣는 것과 같습니다. 그래서 그린란드·남극 빙상과 산악 빙하가 녹으면 해수면이 오릅니다.</p>
+  </div>
+
+  <div class="step"><h3>③ 지금까지 얼마나 올랐고, 2100년에는?</h3>
+    <ul>
+      <li><b>관측:</b> 지구 평균 해수면은 1901~2018년에 약 <b>0.20 m</b>(0.15~0.25 m) 올랐습니다. 오르는 속도도 빨라졌습니다: 1901~1971년 연 1.3 mm → 1971~2006년 연 1.9 mm → 2006~2018년 연 3.7 mm.</li>
+      <li><b>2100년 전망</b>(1995~2014년 평균 대비, 가능성 높은 범위): 온실가스를 아주 적게 내보내면(SSP1-1.9) 0.28~0.55 m, 적게(SSP1-2.6) 0.32~0.62 m, 중간(SSP2-4.5) 0.44~0.76 m, 아주 많이(SSP5-8.5) 0.63~1.01 m.</li>
+      <li>빙상이 어떻게 무너질지 아직 잘 모르기 때문에, 아주 많이 내보내는 경우 2100년에 <b>2 m 가까이</b> 오르는 것도 <b>배제할 수 없다</b>고 했습니다.<span class="tag">가능성 낮음</span></li>
+      <li>해수면은 2100년에 멈추지 않고 수백~수천 년 동안 계속 오릅니다. 앞으로 2000년 동안 온난화를 1.5℃로 막으면 약 2~3 m, 2℃면 2~6 m 오를 것으로 봅니다.<span class="tag">확신도 낮음</span></li>
+    </ul>
+  </div>
+
+  <div class="step"><h3>④ 빙하가 전부 녹는다면?</h3>
+    <ul>
+      <li><b>그린란드 빙상</b>이 다 녹으면 약 <b>7.4 m</b> → 슬라이더 약 7.4 m</li>
+      <li><b>남극 빙상</b>이 다 녹으면 약 <b>58 m</b> → 슬라이더 약 58 m</li>
+      <li>빙상을 뺀 <b>세계의 산악 빙하</b>가 다 녹으면 약 <b>0.32 m</b>(±0.08 m)</li>
+      <li>모두 합하면 약 66 m입니다(IPCC는 '약 65 m'라고 씁니다).</li>
+    </ul>
+    <p>이것은 '얼음이 모두 사라지는' 극단적인 경우이고, 빙상이 기후 변화에 다 반응하려면 수백~수천 년이 걸릴 수 있습니다. 하지만 한번 줄어든 빙상은 다시 자라는 데 훨씬 오래 걸리기 때문에, 사람의 시간으로는 되돌리기 어렵다고 IPCC는 설명합니다.</p>
+    <div class="row" style="margin-top:6px"><button id="mG7">그린란드 전부 녹이기</button><button id="mA58">남극 전부 녹이기</button></div>
+  </div>
+
+  <div class="step"><h3>⑤ 누가 피해를 입을까?</h3>
+    <ul>
+      <li><b>해안의 낮은 땅:</b> 큰 강이 바다로 들어가는 삼각주(방글라데시의 갠지스·브라마푸트라강, 중국 장강, 베트남 메콩강 등)와 바닷가 대도시. 지구본에서 1~5 m만 올려도 이런 곳이 먼저 칠해지는지 확인해 보세요.</li>
+      <li><b>작은 섬나라:</b> 남태평양의 <b>투발루</b>는 평균 고도가 약 2 m이고 인구는 약 1만 2천 명입니다. 투발루의 해수면은 30년 전보다 15 cm 가까이 높아졌습니다(NASA, 2024). 섬이 너무 작아 이 지구본의 18 km 격자에는 아예 잡히지 않습니다.</li>
+      <li><b>해일·홍수가 잦아짐:</b> 평균 해수면이 조금만 올라도, 폭풍이 올 때 바닷물이 넘치는 일이 훨씬 잦아집니다. IPCC는 2100년까지 조위관측소의 절반 이상에서 '과거 100년에 한 번' 수준의 높은 바닷물이 해마다 나타날 것으로 봅니다.</li>
+    </ul>
+  </div>
+
+  <div class="step"><h3>⑥ 우리나라 해안은?</h3>
+    <p>국립해양조사원이 전국 연안 21개 조위관측소 자료를 분석한 결과, 1989~2024년(36년) 동안 우리나라 연안의 평균 해수면은 약 <b>11.5 cm</b>, 연평균 약 <b>3.2 mm</b> 올랐습니다(2025년 12월 발표, 언론 보도 기준). 서해안은 바닷가가 완만하고 갯벌·간척지가 넓습니다. '한반도 서해안' 시점에서 슬라이더를 5~10 m까지 올려 어느 곳이 먼저 칠해지는지 보세요.</p>
+    <div class="row" style="margin-top:6px"><button id="mKr">한반도 서해안 보기 (5 m)</button></div>
+  </div>
+
+  <div class="quiz"><b>생각해 보기</b><br>
+    1. 북극의 바다 얼음이 모두 녹는 것과 그린란드 빙상이 모두 녹는 것 중, 해수면을 더 많이 올리는 것은 무엇일까요? 왜 그럴까요?<br>
+    2. 2100년 전망(약 0.3~1 m)을 슬라이더에 넣어도 지도가 거의 바뀌지 않습니다. 그렇다면 '피해가 없다'는 뜻일까요? 이 지도의 한계와 함께 생각해 보세요.<br>
+    3. 네덜란드는 땅의 상당 부분이 낮은데도 이 지도에서 잘 칠해지지 않는 곳이 있습니다. 실제로 네덜란드 사람들은 바다를 어떻게 막고 있을까요?<br>
+    4. 온실가스를 적게 내보내는 경우와 많이 내보내는 경우, 2100년 해수면 전망은 얼마나 차이 날까요? 표식 표에서 찾아보세요.
+  </div>
+  <p class="note">참고: IPCC AR6 WG1 정책결정자를 위한 요약(A.1.7, A.4.3, B.5.3, B.5.4, C.2.5)·9장 FAQ 9.1, NSIDC 빙상 개요(그린란드 7.4 m, 남극 58 m), Morlighem 외(2017, 그린란드 7.42±0.05 m), Farinotti 외(2019, 산악 빙하 0.32±0.08 m), NASA 해수면 누리집(떠 있는 얼음), NASA Earth Observatory(투발루, 2024), 국립해양조사원 발표(2025.12, 언론 보도). 고도: NOAA ETOPO1. 설명은 중학생 눈높이로 단순화했습니다.</p>
+</div></div>
+<div id="tip"></div>
+
+<script src="../assets/three.min.js"></script>
+<script src="../assets/textures.js"></script>
+<script src="../assets/globe.js"></script>
+<script src="../data/sealevel_elev.js"></script>
+<script>
+/* ================= 근거 수치 (출처) =================
+ * IPCC AR6 WG1 SPM (2021) https://www.ipcc.ch/report/ar6/wg1/downloads/report/IPCC_AR6_WGI_SPM.pdf
+ *   A.1.7  1901~2018 GMSL +0.20 [0.15~0.25] m, 연 1.3 / 1.9 / 3.7 mm
+ *   A.4.3  1971~2018 기여: 열팽창 50%, 빙하 22%, 빙상 20%, 육지 물 8%
+ *   B.5.3  2100년(1995~2014 대비, likely): SSP1-1.9 0.28~0.55, SSP1-2.6 0.32~0.62, SSP2-4.5 0.44~0.76, SSP5-8.5 0.63~1.01 m
+ *          SSP5-8.5 에서 2100년 2 m 가까이(확신도 낮음) 배제 못 함
+ * 그린란드 7.4 m, 남극 58 m: NSIDC Ice sheet quick facts https://nsidc.org/learn/parts-cryosphere/ice-sheets/ice-sheet-quick-facts
+ *   (그린란드 7.42±0.05 m: Morlighem et al. 2017 GRL, https://pmc.ncbi.nlm.nih.gov/articles/PMC5726375 )
+ * 산악 빙하 0.32±0.08 m: Farinotti et al. 2019 Nature Geoscience, doi:10.1038/s41561-019-0300-3
+ * 전부 합 약 65 m: IPCC AR6 WG1 9장 FAQ 9.1
+ */
+const ICE = { G: 7.4, A: 58, M: 0.32 };
+const MAXR = 70;
+const MARKS = [
+  { n: '지금(기준)', v: 0, c: '#e8f0ff', s: '자료 기준' },
+  { n: '2100 SSP1-1.9 (아주 적게 배출)', lo: 0.28, v: 0.55, c: '#6be39a', s: 'IPCC AR6' },
+  { n: '2100 SSP1-2.6 (적게 배출)', lo: 0.32, v: 0.62, c: '#a6e36b', s: 'IPCC AR6' },
+  { n: '2100 SSP2-4.5 (중간)', lo: 0.44, v: 0.76, c: '#ffd34d', s: 'IPCC AR6' },
+  { n: '2100 SSP5-8.5 (아주 많이 배출)', lo: 0.63, v: 1.01, c: '#ff9a3c', s: 'IPCC AR6' },
+  { n: '2100 가능성 낮은 극단값', v: 2, c: '#ff6b6b', s: 'IPCC AR6, 약 2 m' },
+  { n: '산악 빙하 전부', v: 0.32, m: [0, 0, 1], c: '#8fe3c4', s: 'Farinotti 2019' },
+  { n: '그린란드 빙상 전부', v: 7.4, m: [1, 0, 0], c: '#ffd34d', s: 'NSIDC' },
+  { n: '남극 빙상 전부', v: 58, m: [0, 1, 0], c: '#c08bff', s: 'NSIDC' },
+  { n: '모든 육지 얼음', v: 65.72, m: [1, 1, 1], c: '#ffffff', s: '위 셋의 합 (IPCC: 약 65 m)' },
+];
+
+/* 도시: 도심 대략 좌표(소수 2자리). 색은 점·이름표·표에서 같다 */
+const CITIES = [
+  { n: '상하이', lat: 31.23, lon: 121.47, c: '#ff6b6b' },
+  { n: '다카', lat: 23.81, lon: 90.41, c: '#ffb347' },
+  { n: '방콕', lat: 13.75, lon: 100.50, c: '#ffd34d' },
+  { n: '호찌민', lat: 10.82, lon: 106.63, c: '#c6f06b' },
+  { n: '자카르타', lat: -6.21, lon: 106.85, c: '#6be39a' },
+  { n: '암스테르담', lat: 52.37, lon: 4.90, c: '#4fe0d0' },
+  { n: '로테르담', lat: 51.92, lon: 4.48, c: '#5cc8ff' },
+  { n: '베네치아', lat: 45.44, lon: 12.33, c: '#8fa8ff' },
+  { n: '뉴올리언스', lat: 29.95, lon: -90.07, c: '#c08bff' },
+  { n: '마이애미', lat: 25.76, lon: -80.19, c: '#ff8ad8' },
+  { n: '인천', lat: 37.46, lon: 126.71, c: '#ff4f7b' },
+  { n: '부산', lat: 35.18, lon: 129.08, c: '#ffa0a0' },
+  { n: '푸나푸티(투발루)', lat: -8.52, lon: 179.20, c: '#e8f0ff' },
+];
+
+const VIEWS = {
+  bd: [23.2, 90.2, 2.3], nl: [52.3, 5.0, 2.2], gulf: [29.6, -90.5, 2.4], kr: [36.6, 126.2, 2.1],
+  cn: [31.3, 120.8, 2.2], sea: [10, 104, 2.8], gl: [72, -40, 3.0], aa: [-82, 20, 3.2]
+};
+
+/* ================= 상태 ================= */
+const S = { rise: 0, show: { flood: true, low: true, iceG: true, iceA: true, city: true, cloud: false, grid: false },
+  melt: { G: 0, A: 0, M: 0 }, playing: false, fromIce: false };
+const E = window.DATA_SEALEVEL;
+const W = E.w, H = E.h;
+let elev = null;            // Uint8Array W*H (코드)
+
+const G = Globe.create({ start: { lat: 25, lon: 100 }, clouds: false, cloudOpacity: 0.4, spin: true, spinSpeed: 0.05 });
+
+/* ---------- PNG(회색 8비트) 풀기: DecompressionStream 사용, 없으면 canvas ---------- */
+function b64ToBytes(s) { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+async function decodePNG(uri) {
+  const bytes = b64ToBytes(uri.split(',')[1]);
+  if (typeof DecompressionStream === 'undefined') throw new Error('no DS');
+  const dv = new DataView(bytes.buffer); let p = 8; const parts = []; let w = 0, h = 0;
+  while (p < bytes.length) {
+    const len = dv.getUint32(p), type = String.fromCharCode(...bytes.subarray(p + 4, p + 8));
+    if (type === 'IHDR') { w = dv.getUint32(p + 8); h = dv.getUint32(p + 12); }
+    if (type === 'IDAT') parts.push(bytes.subarray(p + 8, p + 8 + len));
+    p += 12 + len;
+  }
+  const ds = new Blob(parts).stream().pipeThrough(new DecompressionStream('deflate'));
+  const raw = new Uint8Array(await new Response(ds).arrayBuffer());
+  const out = new Uint8Array(w * h);
+  for (let j = 0; j < h; j++) {
+    const f = raw[j * (w + 1)], src = j * (w + 1) + 1, o = j * w;
+    for (let i = 0; i < w; i++) {
+      const x = raw[src + i], a = i ? out[o + i - 1] : 0, b = j ? out[o - w + i] : 0, c = (i && j) ? out[o - w + i - 1] : 0;
+      let v;
+      if (f === 0) v = x; else if (f === 1) v = x + a; else if (f === 2) v = x + b; else if (f === 3) v = x + ((a + b) >> 1);
+      else { const pp = a + b - c, pa = Math.abs(pp - a), pb = Math.abs(pp - b), pc = Math.abs(pp - c); v = x + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c); }
+      out[o + i] = v & 255;
+    }
+  }
+  return out;
+}
+function decodeByCanvas(uri) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => { const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const cx = cv.getContext('2d');
+      cx.drawImage(img, 0, 0); const d = cx.getImageData(0, 0, W, H).data, out = new Uint8Array(W * H);
+      for (let k = 0; k < W * H; k++) out[k] = d[k * 4]; res(out); };
+    img.onerror = rej; img.src = uri;
+  });
+}
+
+/* ---------- 덮개 셰이더 (반지름 1.003) ---------- */
+const floodMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false,
+  uniforms: { uE: { value: null }, uRise: { value: 0 }, uFlood: { value: 1 }, uLow: { value: 1 }, uIceG: { value: 1 }, uIceA: { value: 1 },
+    uSize: { value: new THREE.Vector2(W, H) }, uT: { value: 0 } },
+  vertexShader: `varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+  fragmentShader: `
+    uniform sampler2D uE; uniform vec2 uSize; uniform float uRise,uFlood,uLow,uIceG,uIceA,uT;
+    varying vec3 vP;
+    float cd(float i, float j){ return floor(texture2D(uE, vec2((i+.5)/uSize.x, (j+.5)/uSize.y)).r*255.+.5); }
+    vec4 cls(float c){
+      // x: 잠김, y: 다음 5 m, z: 그린란드 빙상, w: 남극 빙상
+      float land = step(.5,c)*step(c,120.5);
+      float f = land*step(c, uRise+.001);
+      float l = land*(1.-f)*step(c, uRise+5.001);
+      return vec4(f, l, step(200.5,c)*step(c,201.5), step(201.5,c)*step(c,202.5));
+    }
+    void main(){
+      vec3 p = normalize(vP);
+      float lat = degrees(asin(clamp(p.y,-1.,1.))), lon = degrees(atan(-p.z, p.x));
+      float x = (lon+180.)*6., y = (90.-lat)*6.;
+      float x0 = floor(x), y0 = floor(y), fx = x-x0, fy = y-y0;
+      float x1 = mod(x0+1., uSize.x); x0 = mod(x0, uSize.x);
+      y0 = clamp(y0, 0., uSize.y-1.); float y1 = min(y0+1., uSize.y-1.);
+      vec4 k = mix(mix(cls(cd(x0,y0)), cls(cd(x1,y0)), fx), mix(cls(cd(x0,y1)), cls(cd(x1,y1)), fx), fy);
+      vec3 col = vec3(0.); float a = 0.;
+      // 빙상(아래층)
+      float ig = k.z*uIceG, ia = k.w*uIceA;
+      float hatch = .75+.25*step(.5, fract((p.x+p.y+p.z)*90.));
+      col = mix(col, vec3(1.,.83,.3), ig); a = max(a, ig*.55*hatch);
+      col = mix(col, vec3(.75,.55,1.), ia); a = max(a, ia*.5*hatch);
+      // 다음 5 m
+      float lw = k.y*uLow; col = mix(col, vec3(1.,.6,.24), lw); a = max(a, lw*.62);
+      // 잠기는 땅
+      float fl = k.x*uFlood; float shimmer = .9+.1*sin(uT*2.+lat*3.+lon*3.);
+      col = mix(col, vec3(.12,.55,1.)*shimmer+vec3(.05,.1,.15), fl); a = max(a, fl*.86);
+      gl_FragColor = vec4(col, a);
+    }`
+});
+const floodShell = new THREE.Mesh(new THREE.SphereGeometry(1.003, 256, 128), floodMat);
+floodShell.visible = false; G.earthGroup.add(floodShell);
+
+/* 경위도선, 빙상 이름표 */
+const grid = G.addGrid({ step: 30 }); grid.visible = false;
+const iceLabels = [G.addLabel(74, -42, '그린란드 빙상', { color: '#ffd34d' }), G.addLabel(-78, 30, '남극 빙상', { color: '#c08bff' })];
+
+/* ---------- 자료에서 계산 ---------- */
+const R_E = 6371, DR = Math.PI / 180, STEPR = E.step * DR;
+let landArea = new Float64Array(121), freeLand = 0;   // 고도별(1~120 m) 육지 넓이, 얼음 없는 육지 총넓이
+function computeAreas() {
+  for (let j = 0; j < H; j++) {
+    const lat = 90 - j * E.step;
+    const a = R_E * STEPR * R_E * STEPR * Math.cos(lat * DR);
+    for (let i = 0; i < W; i++) {
+      const c = elev[j * W + i];
+      if (c >= 1 && c <= 120) { landArea[c] += a; freeLand += a; }
+      else if (c === 200) freeLand += a;
+    }
+  }
+  for (let c = 1; c <= 120; c++) landArea[c] += landArea[c - 1];   // 누적: c m 이하 땅
+}
+function codeAt(lat, lon) {
+  const j = Math.min(H - 1, Math.max(0, Math.round((90 - lat) / E.step)));
+  const i = ((Math.round((lon + 180) / E.step) % W) + W) % W;
+  return { c: elev[j * W + i], i, j };
+}
+/* 도시 고도: 가장 가까운 격자점, 바다면 3×3 이웃 중 가장 가까운 육지 */
+function cityElev(ct) {
+  const x = (ct.lon + 180) / E.step, y = (90 - ct.lat) / E.step;
+  const c0 = codeAt(ct.lat, ct.lon);
+  if (c0.c !== 0) return { c: c0.c, near: false };
+  let best = null, bd = 1e9;
+  for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+    const j = c0.j + dj, i = ((c0.i + di) % W + W) % W; if (j < 0 || j >= H) continue;
+    const c = elev[j * W + i]; if (c === 0) continue;
+    const d = (c0.i + di - x) ** 2 + (j - y) ** 2;
+    if (d < bd) { bd = d; best = c; }
+  }
+  return best == null ? { c: 0, near: false, none: true } : { c: best, near: true };
+}
+const elevText = c => c >= 1 && c <= 120 ? c + ' m' : c === 200 ? '120 m 넘음' : c === 201 || c === 202 ? '빙상' : '바다(≤0 m)';
+
+/* ---------- 슬라이더(제곱 눈금) ---------- */
+const riseEl = document.getElementById('rise');
+const pos2rise = v => MAXR * (v / 1000) ** 2;
+const rise2pos = r => Math.round(1000 * Math.sqrt(Math.max(0, r) / MAXR));
+const pct = r => Math.sqrt(r / MAXR);
+(function drawTicks() {
+  const t = document.getElementById('ticks'); let h = '';
+  const L = p => `calc(8px + (100% - 16px) * ${p.toFixed(4)})`;
+  MARKS.forEach(m => {
+    if (m.lo != null) h += `<b style="left:${L(pct(m.lo))};width:calc((100% - 16px) * ${(pct(m.v) - pct(m.lo)).toFixed(4)});background:${m.c}"></b>`;
+    else if (m.v > 0) h += `<i style="left:${L(pct(m.v))};background:${m.c}" title="${m.n}"></i>`;
+  });
+  t.innerHTML = h;
+})();
+document.getElementById('marks').innerHTML = MARKS.map((m, k) =>
+  `<tr class="click" data-k="${k}"><td><span class="dot" style="background:${m.c}"></span>${m.n}</td><td class="n">${m.lo != null ? m.lo + '~' + m.v : (m.v === 65.72 ? '약 66' : m.v)} m</td></tr>`).join('');
+document.getElementById('marks').onclick = e => { const tr = e.target.closest('tr[data-k]'); if (!tr) return; stopPlay(); const m = MARKS[+tr.dataset.k]; if (m.m) setMelt(...m.m); else setRise(m.v); };
+
+function setRise(r, keepIce) {
+  S.rise = Math.max(0, Math.min(MAXR, r));
+  riseEl.value = rise2pos(S.rise);
+  if (!keepIce) { S.fromIce = false; S.melt = { G: 0, A: 0, M: 0 }; ['G', 'A', 'M'].forEach(k => document.getElementById('m' + k).value = 0); }
+  update();
+}
+riseEl.addEventListener('input', () => { stopPlay(); setRise(pos2rise(+riseEl.value)); });
+document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { stopPlay(); setRise(+b.dataset.p); });
+document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { stopPlay(); setMelt(...b.dataset.m.split(',').map(Number)); });
+
+/* 빙하 녹은 비율 → 슬라이더 */
+['G', 'A', 'M'].forEach(k => {
+  const el = document.getElementById('m' + k);
+  el.addEventListener('input', () => { stopPlay(); S.melt[k] = +el.value / 100; S.fromIce = true;
+    setRise(ICE.G * S.melt.G + ICE.A * S.melt.A + ICE.M * S.melt.M, true); });
+});
+function setMelt(g, a, m) {
+  S.melt = { G: g, A: a, M: m }; S.fromIce = true;
+  document.getElementById('mG').value = g * 100; document.getElementById('mA').value = a * 100; document.getElementById('mM').value = m * 100;
+  setRise(ICE.G * g + ICE.A * a + ICE.M * m, true);
+}
+
+/* 재생 */
+const playBtn = document.getElementById('play');
+function stopPlay() { S.playing = false; playBtn.textContent = '▶ 서서히 오르기'; playBtn.classList.remove('on'); }
+playBtn.onclick = () => {
+  if (S.playing) return stopPlay();
+  if (S.rise >= MAXR - 0.01) setRise(0); else setRise(S.rise);
+  S.playing = true; playBtn.textContent = '■ 멈춤'; playBtn.classList.add('on');
+};
+
+/* 켜고 끄기 */
+document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => {
+  const k = b.dataset.t; S.show[k] = !S.show[k]; b.classList.toggle('on', S.show[k]); applyShow();
+});
+function applyShow() {
+  floodMat.uniforms.uFlood.value = S.show.flood ? 1 : 0;
+  floodMat.uniforms.uLow.value = S.show.low ? 1 : 0;
+  cityObjs.forEach(o => { o.m.visible = S.show.city; o.l.visible = S.show.city; });
+  iceLabels[0].visible = S.show.iceG; iceLabels[1].visible = S.show.iceA;
+  G.clouds.visible = S.show.cloud; grid.visible = S.show.grid;
+  update();
+}
+const spinBtn = document.getElementById('spin');
+let spinOn = true;
+spinBtn.onclick = () => { spinOn = !spinOn; G.setSpin(spinOn); spinBtn.classList.toggle('on', spinOn); };
+function noSpin() { spinOn = false; G.setSpin(false); spinBtn.classList.remove('on'); }
+document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { const v = VIEWS[b.dataset.v]; noSpin(); G.flyTo(v[0], v[1], v[2]); });
+
+/* 도시 점·이름표·표 */
+const cityObjs = CITIES.map(ct => ({ ct, m: G.addMarker(ct.lat, ct.lon, { color: ct.c, size: 0.011, data: { city: ct } }), l: G.addLabel(ct.lat, ct.lon, ct.n, { color: ct.c, cls: 'small' }) }));
+const citiesEl = document.getElementById('cities');
+citiesEl.onclick = e => { const tr = e.target.closest('tr[data-i]'); if (!tr) return; const ct = CITIES[+tr.dataset.i];
+  noSpin(); if (!S.show.city) { S.show.city = true; document.querySelector('[data-t=city]').classList.add('on'); applyShow(); }
+  G.flyTo(ct.lat, ct.lon, 2.0); };
+function drawCities() {
+  if (!elev) return;
+  citiesEl.innerHTML = '<tr><th>도시</th><th class="n">자료상 고도</th><th class="n">상태</th></tr>' + CITIES.map((ct, i) => {
+    const e = ct.e; let st;
+    if (e.none) st = '<span class="safe">섬이 격자에 없음</span>';
+    else if (e.c >= 1 && e.c <= 120 && e.c <= S.rise + 1e-6) st = '<span class="flood">잠김</span>';
+    else if (e.c >= 1 && e.c <= 120) st = `<span class="safe">${(e.c - S.rise).toFixed(e.c - S.rise < 10 ? 1 : 0)} m 남음</span>`;
+    else st = '<span class="safe">—</span>';
+    return `<tr class="click" data-i="${i}" title="누르면 지구본이 이 도시로 이동합니다"><td><span class="dot" style="background:${ct.c}"></span>${ct.n}</td>
+      <td class="n">${e.none ? '바다로 표시' : elevText(e.c) + (e.near ? '*' : '')}</td><td class="n">${st}</td></tr>`;
+  }).join('') + '<tr><td colspan="3" class="note">* 도시 좌표의 격자점이 바다로 나와 바로 옆 육지 격자점 값을 씀</td></tr>';
+  cityObjs.forEach(o => { const e = o.ct.e; const fl = e.c >= 1 && e.c <= 120 && e.c <= S.rise + 1e-6; o.l.set(o.ct.n + (fl ? ' (잠김)' : '')); });
+}
+
+/* ---------- 설명 패널 ---------- */
+const infoEl = document.getElementById('info');
+const SRC_LINE = '출처: 고도 NOAA ETOPO1(ERDDAP, 1/6° 간격 표본), 전망 IPCC AR6 WG1 SPM B.5.3, 빙하 NSIDC·Farinotti 외(2019). 지도는 단순 모형입니다.';
+function infoFor(r) {
+  if (S.fromIce) {
+    const g = S.melt.G * 100, a = S.melt.A * 100, m = S.melt.M * 100;
+    return ['빙하가 녹은 만큼 바다가 오른다면',
+      `지금 그린란드 ${g.toFixed(0)}%, 남극 ${a.toFixed(0)}%, 산악 빙하 ${m.toFixed(0)}%가 녹은 것으로 계산해 해수면이 약 <b>${r.toFixed(2)} m</b> 오른 모습입니다. 남극 빙상은 그린란드보다 얼음이 훨씬 많아서, 같은 비율이 녹아도 바다를 8배쯤 더 올립니다. 실제로는 바닷물의 열팽창도 더해지고, 녹은 물이 모든 바다에 똑같이 퍼지지는 않습니다.`];
+  }
+  if (r === 0) return ['지금(기준) 해안선',
+    '슬라이더 0은 지금의 바다입니다. 주황색은 <b>앞으로 5 m 안에 잠길 수 있는 낮은 땅</b>입니다. 큰 강이 바다로 들어가는 삼각주와 바닷가 평야에 많이 몰려 있습니다. 1901~2018년에 지구 평균 해수면은 이미 약 0.20 m 올랐습니다(IPCC AR6).'];
+  if (r < 1) return ['2100년 전망 범위: 지도에는 거의 안 보입니다',
+    `IPCC는 2100년까지 온실가스 배출에 따라 약 0.3~1 m 오를 것으로 봅니다. 그런데 이 지구본의 고도 자료는 <b>1 m 단위, 약 18 km 간격</b>이라 1 m보다 작은 변화는 칠해지지 않습니다. <b>안 보인다고 피해가 없는 것은 아닙니다.</b> 평균 해수면이 조금만 올라도 폭풍 해일과 바닷물 넘침이 훨씬 잦아집니다.`];
+  if (r < 3) return ['1~3 m: 삼각주와 해안 저지대부터',
+    '방글라데시·장강 삼각주·메콩강 삼각주, 미국 걸프 연안처럼 강이 실어 온 흙으로 만들어진 낮은 땅이 먼저 칠해집니다. 2 m는 IPCC가 2100년에 "가능성은 낮지만 배제할 수 없다"고 한 값입니다.'];
+  if (r < 10) return ['그린란드 빙상 규모 (약 7.4 m)',
+    '그린란드 빙상이 모두 녹으면 약 7.4 m 오릅니다. 이 정도면 세계 여러 해안 대도시의 넓은 지역이 자료상 해수면보다 낮아집니다. 시점 이동 버튼으로 네덜란드, 한반도 서해안을 비교해 보세요.'];
+  if (r < 40) return ['수십 m: 해안 평야가 넓게 잠김',
+    '이 정도 상승은 남극 빙상의 상당 부분이 녹아야 일어납니다. 빙상이 이렇게 녹으려면 수백~수천 년이 걸릴 수 있지만, 한번 녹은 빙상은 되돌리기 매우 어렵습니다(IPCC AR6 FAQ 9.1).'];
+  return ['남극까지 녹는 극단적인 경우 (약 58~66 m)',
+    '남극 빙상이 모두 녹으면 약 58 m, 지구의 육지 얼음이 전부 녹으면 약 66 m(IPCC: 약 65 m) 오릅니다. 실제로 이런 일이 일어나는 데는 아주 오랜 시간이 걸리고, 땅이 얼음 무게에서 풀려 솟아오르는 현상 등은 이 모형에 들어 있지 않습니다.'];
+}
+let lastInfo = '';
+function update() {
+  const r = S.rise;
+  document.getElementById('riseVal').textContent = (r < 10 ? r.toFixed(2) : r.toFixed(1)) + ' m';
+  const near = MARKS.find(m => Math.abs(m.v - r) < 0.006);
+  document.getElementById('riseNote').textContent = near ? near.n : (S.fromIce ? '빙하 녹은 양으로 계산' : '');
+  floodMat.uniforms.uRise.value = r;
+  // 빙상 강조는 녹은 비율만큼 옅게(단순화)
+  floodMat.uniforms.uIceG.value = S.show.iceG ? 1 - 0.85 * S.melt.G : 0;
+  floodMat.uniforms.uIceA.value = S.show.iceA ? 1 - 0.85 * S.melt.A : 0;
+  if (elev) {
+    const c = Math.min(120, Math.floor(r + 1e-6));
+    const A = landArea[c];
+    document.getElementById('area').innerHTML = c < 1
+      ? '자료상 새로 잠기는 땅: <b>0 km²</b> (1 m 단위 자료라 1 m 아래는 나타나지 않음)'
+      : `자료상 새로 잠기는 땅: 약 <b>${(A / 1e4).toFixed(A < 1e5 ? 1 : 0)}만 km²</b> · 얼음 없는 육지의 <b>${(A / freeLand * 100).toFixed(1)}%</b><br><span class="note">ETOPO1 격자 넓이를 더한 값(바다와 이어지지 않은 낮은 땅도 포함)</span>`;
+  }
+  const ice = ICE.G * S.melt.G + ICE.A * S.melt.A + ICE.M * S.melt.M;
+  ['G', 'A', 'M'].forEach(k => document.getElementById('m' + k + 'v').textContent = Math.round(S.melt[k] * 100) + '%');
+  document.getElementById('iceSum').innerHTML = S.fromIce
+    ? `녹은 얼음 → 해수면 약 <b style="color:#7fd0ff">${ice.toFixed(2)} m</b> (슬라이더에 반영됨)`
+    : '<span class="note">이 막대를 움직이면 위 슬라이더가 따라 움직입니다. 예: 그린란드 100% → 약 7.4 m</span>';
+  const [t, b] = infoFor(r);
+  const html = `<h3>${t}</h3><p>${b}</p><p class="src">${SRC_LINE}</p>`;
+  if (html !== lastInfo) { infoEl.innerHTML = html; lastInfo = html; }
+  drawCities();
+}
+
+/* 마우스 위치의 자료상 고도 */
+const tip = document.getElementById('tip');
+G.onHover(e => {
+  if (!elev || e.buttons) { tip.style.display = 'none'; return; }
+  const h = G.pick(e, cityObjs.map(o => o.m));
+  if (!h) { tip.style.display = 'none'; return; }
+  let txt;
+  if (h.object && h.object.userData && h.object.userData.city) {
+    const ct = h.object.userData.city; txt = `<b>${ct.n}</b><br>자료상 고도 ${ct.e.none ? '바다로 표시' : elevText(ct.e.c)}`;
+  } else {
+    const c = codeAt(h.lat, h.lon).c;
+    txt = `${h.lat.toFixed(1)}°, ${h.lon.toFixed(1)}°<br>자료상 고도: ${elevText(c)}` + (c >= 1 && c <= 120 && c <= S.rise ? ' → <b style="color:#4fb3ff">잠김</b>' : '');
+  }
+  tip.innerHTML = txt; tip.style.left = e.clientX + 14 + 'px'; tip.style.top = e.clientY + 12 + 'px'; tip.style.display = 'block';
+});
+G.renderer.domElement.addEventListener('pointerleave', () => tip.style.display = 'none');
+
+/* 매 프레임: 재생 */
+G.onFrame((dt, t) => {
+  floodMat.uniforms.uT.value = t;
+  if (S.playing) {
+    const v = +riseEl.value + dt * 40;   // 약 25초에 0→70 m
+    if (v >= 1000) { setRise(MAXR); stopPlay(); } else { S.rise = pos2rise(v); riseEl.value = v; update(); }
+  }
+});
+
+/* 원리 창 */
+const modal = document.getElementById('modal');
+const closeM = () => modal.classList.remove('open');
+document.getElementById('why').onclick = () => modal.classList.add('open');
+document.getElementById('mclose').onclick = closeM;
+modal.addEventListener('click', e => { if (e.target === modal) closeM(); });
+addEventListener('keydown', e => { if (e.key === 'Escape') closeM(); });
+document.getElementById('mG7').onclick = () => { stopPlay(); setMelt(1, 0, 0); noSpin(); G.flyTo(55, -30, 3.4); closeM(); };
+document.getElementById('mA58').onclick = () => { stopPlay(); setMelt(0, 1, 0); noSpin(); G.flyTo(20, 10, 4.2); closeM(); };
+document.getElementById('mKr').onclick = () => { stopPlay(); setRise(5); noSpin(); G.flyTo(36.6, 126.2, 2.1); closeM(); };
+
+/* ---------- 시작 ---------- */
+(async function init() {
+  try { elev = await decodePNG(E.png); } catch (err) { elev = await decodeByCanvas(E.png); }
+  const tex = new THREE.DataTexture(elev, W, H, THREE.LuminanceFormat, THREE.UnsignedByteType);
+  tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
+  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping; tex.needsUpdate = true;
+  floodMat.uniforms.uE.value = tex; floodShell.visible = true;
+  computeAreas();
+  CITIES.forEach(ct => ct.e = cityElev(ct));
+  applyShow(); update();
+})();
+applyShow();
+</script>
+</body>
+</html>

@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>계절이 생기는 이유</title>
+<link rel="stylesheet" href="../assets/common.css">
+<style>
+#ctrl{width:340px}
+.lbl{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;color:var(--sub);margin-top:4px}
+.lbl b{color:var(--tx);font-size:14px}
+#orbit{width:100%;display:block;border-radius:8px;background:#060c1a}
+#orbitTxt{font-size:11px;color:var(--sub);line-height:1.45;margin-top:3px}
+#lat tr.seoul td{color:#ff6b86;font-weight:700}
+#lat td.n{white-space:nowrap}
+#lat th{font-size:10.5px;color:var(--sub);font-weight:400}
+.pd{display:inline-block;font-size:10px;border-radius:4px;padding:0 4px;margin-left:3px;font-weight:700;color:#222}
+.pd.w{background:#ffe27a}.pd.k{background:#7aa7ff}
+.myth{background:rgba(255,179,71,.1);border:1px solid rgba(255,179,71,.4);border-radius:10px;padding:8px 10px;font-size:12px;line-height:1.55;margin-top:4px}
+.myth b.x{color:#ffb347}
+.flash{display:flex;gap:10px;margin:6px 0;flex-wrap:wrap}
+.flash svg{flex:1;min-width:220px;max-width:330px;background:#060c1a;border-radius:8px}
+.cap{font-size:11.5px;color:var(--sub)}
+.step .num{color:#ffe27a;font-weight:700}
+@media(max-width:820px){#ctrl{width:270px}}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div class="panel" id="title">
+  <a class="home" href="../index.html">← 처음 화면</a>
+  <h1>계절이 생기는 이유</h1>
+  <p>지구본을 끌어서 돌리고, 휠로 확대·축소합니다. 날짜와 시각을 바꾸면 태양이 머리 위에 오는 곳(직하점)과 낮·밤의 경계가 실제 계산대로 움직입니다. 자전축 기울기를 0°로 바꾸면 무엇이 달라지는지도 확인해 보세요.</p>
+  <button class="primary" id="why" style="margin-top:8px;width:100%">📘 원리 알아보기</button>
+</div>
+
+<div class="panel" id="ctrl">
+  <h2>① 날짜와 시각 <span style="font-weight:400;color:var(--sub);font-size:11px">(2026년, 한국 시각)</span></h2>
+  <div class="lbl"><span>날짜</span><b id="dateTxt"></b></div>
+  <input type="range" id="doy" min="1" max="365" step="1" value="172">
+  <div class="lbl"><span>시각</span><b id="timeTxt"></b></div>
+  <input type="range" id="kst" min="0" max="1430" step="10" value="720">
+  <div class="row" style="margin-top:4px">
+    <button id="play">▶ 1년 재생</button>
+    <button id="dayPlay">▶ 하루 흐름</button>
+    <select id="speed" title="재생 속도"><option value="8">느리게</option><option value="18" selected>보통</option><option value="40">빠르게</option></select>
+  </div>
+  <div class="row" style="margin-top:6px">
+    <button data-p="79">춘분 무렵</button>
+    <button data-p="172">하지 무렵</button>
+    <button data-p="266">추분 무렵</button>
+    <button data-p="356">동지 무렵</button>
+  </div>
+  <div class="note">춘분 3월 20일경·하지 6월 21일경·추분 9월 23일경·동지 12월 22일경(2026년, 한국 시각). 날짜는 해마다 하루쯤 달라집니다. 이름은 북반구 기준입니다.</div>
+
+  <h2>② 우주에서 본 공전 궤도 <span class="tag">모식도</span></h2>
+  <canvas id="orbit" width="640" height="400"></canvas>
+  <div id="orbitTxt"></div>
+
+  <h2>③ 자전축 기울기</h2>
+  <div class="lbl"><span>공전 궤도면에 수직인 선과 자전축 사이 각</span><b id="tiltTxt"></b></div>
+  <input type="range" id="tilt" min="0" max="45" step="0.1" value="23.44">
+  <div class="row">
+    <button data-tilt="0">0° (기울지 않음)</button>
+    <button data-tilt="23.44" class="on">23.4° (실제)</button>
+    <button data-tilt="40">40° (더 크게)</button>
+  </div>
+
+  <h2>④ 위도별 낮 길이와 남중 고도 <span style="font-weight:400;color:var(--sub);font-size:11px">· 누르면 이동</span></h2>
+  <table class="t" id="lat"></table>
+  <div class="note">남중 고도: 태양이 하루 중 가장 높이 떴을 때 지평선과 이루는 각. 햇빛*: 정오에 같은 넓이의 땅이 받는 햇빛 세기(태양이 바로 머리 위=100, 공기에 흡수되는 양은 뺀 단순 계산). 낮 길이는 NOAA 식(대기에서 빛이 꺾이는 효과 포함)으로 계산해 적도에서도 12시간보다 조금 깁니다. 같은 까닭으로 북극권 바로 위에서는 동지 무렵에도 해가 잠깐 보이는 것으로 계산되고, 극야는 북극권보다 조금 더 북쪽부터 나타납니다. 북회귀선·북극권 줄은 실제 기울기(23.44°) 기준 위도입니다.</div>
+
+  <h2>⑤ 보이는 것</h2>
+  <div class="row">
+    <button class="on" data-t="shade">낮·밤 그늘</button>
+    <button class="on" data-t="term">낮밤 경계선</button>
+    <button class="on" data-t="lines">회귀선·극권·적도</button>
+    <button class="on" data-t="sub">태양 직하점</button>
+    <button class="on" data-t="cloud">구름</button>
+    <button data-t="grid">위·경도선</button>
+  </div>
+
+  <h2>⑥ 시점 바꾸기</h2>
+  <div class="row">
+    <button data-v="seoul">서울</button>
+    <button data-v="sun">태양 쪽에서</button>
+    <button data-v="side">옆에서(경계선)</button>
+    <button data-v="np">북극 위</button>
+    <button data-v="sp">남극 위</button>
+    <button id="follow">직하점 따라가기</button>
+    <button id="spin">자동 회전</button>
+  </div>
+
+  <h2>⑦ 흔한 오해</h2>
+  <div class="myth">
+    <b class="x">✕ "여름에는 지구가 태양과 가까워서 덥다"</b><br>
+    지구가 태양과 <b>가장 가까운 때(근일점)</b>는 <b>1월 초</b>(2026년 1월 3일), <b>가장 먼 때(원일점)</b>는 <b>7월 초</b>(2026년 7월 6일)입니다. 북반구는 태양과 가장 가까울 때 겨울입니다.
+    <div id="mythNum" style="margin-top:4px"></div>
+    <div class="row" style="margin-top:6px"><button id="goPeri">근일점 날짜로</button><button id="goAph">원일점 날짜로</button></div>
+  </div>
+</div>
+
+<div class="panel" id="info"></div>
+
+<div class="modal" id="modal"><div class="mbox">
+  <button class="close" id="mclose">✕ 닫기</button>
+  <h2>계절은 왜 생길까?</h2>
+  <p class="lead">차례대로 읽고, 아래 버튼으로 지구본에서 직접 확인해 보세요.</p>
+
+  <div class="step"><h3>① 지구는 기울어진 채로 태양 둘레를 돈다</h3>
+  <p>지구는 하루에 한 바퀴 스스로 돌고(<b>자전</b>), 1년에 한 바퀴 태양 둘레를 돕니다(<b>공전</b>). 자전의 중심축인 <b>자전축</b>은 공전 궤도면에 수직인 방향에서 약 <b>23.4°</b> 기울어져 있습니다.</p>
+  <p>중요한 점은, 공전하는 동안 자전축이 <b>늘 같은 방향</b>(북극성 쪽)을 가리킨다는 것입니다. 그래서 6월 무렵에는 북반구가 태양 쪽으로, 12월 무렵에는 남반구가 태양 쪽으로 기울어집니다. 오른쪽 ② 공전 궤도 그림에서 축이 늘 같은 쪽으로 기운 모습을 확인해 보세요.</p></div>
+
+  <div class="step"><h3>② 태양이 머리 위에 오는 곳이 1년 동안 오르내린다</h3>
+  <p>태양이 바로 머리 위(고도 90°)에 오는 지점을 <b>태양 직하점</b>이라고 합니다. 직하점은 하지 무렵 <b>북회귀선</b>(북위 약 23.4°)까지 올라가고, 동지 무렵 <b>남회귀선</b>(남위 약 23.4°)까지 내려갑니다. 춘분·추분 무렵에는 <b>적도</b> 위에 있습니다. 회귀선의 위도가 자전축 기울기와 같은 숫자인 것은 우연이 아닙니다.</p></div>
+
+  <div class="step"><h3>③ 태양 고도와 낮 길이가 달라진다</h3>
+  <p>서울(북위 37.6°)을 이 페이지의 식으로 계산하면:</p>
+  <ul>
+    <li>하지 무렵: 남중 고도 <span class="num" id="mS1"></span>, 낮 길이 <span class="num" id="mS2"></span></li>
+    <li>동지 무렵: 남중 고도 <span class="num" id="mW1"></span>, 낮 길이 <span class="num" id="mW2"></span></li>
+  </ul>
+  <p>여름에는 해가 <b>높이</b> 뜨고 <b>오래</b> 떠 있으며, 겨울에는 <b>낮게</b> 뜨고 <b>짧게</b> 떠 있습니다.</p></div>
+
+  <div class="step"><h3>④ 손전등으로 생각해 보기: 같은 빛, 다른 넓이</h3>
+  <div class="flash">
+    <svg viewBox="0 0 300 170" role="img" aria-label="손전등을 바로 위에서 비출 때">
+      <rect x="0" y="140" width="300" height="30" fill="#2b3a52"/>
+      <g transform="translate(150,20)"><rect x="-14" y="-14" width="28" height="22" rx="4" fill="#9fb4d8"/><polygon points="-14,8 14,8 30,120 -30,120" fill="rgba(255,226,122,.45)"/></g>
+      <rect x="120" y="136" width="60" height="6" fill="#ffe27a"/>
+      <text x="150" y="162" fill="#e8f0ff" font-size="13" text-anchor="middle">좁은 곳에 모임 → 밝고 뜨거움</text>
+      <text x="8" y="18" fill="#ffe27a" font-size="13">태양 고도가 높을 때(여름)</text>
+    </svg>
+    <svg viewBox="0 0 300 170" role="img" aria-label="손전등을 비스듬히 비출 때">
+      <rect x="0" y="140" width="300" height="30" fill="#2b3a52"/>
+      <g transform="translate(40,60) rotate(-55)"><rect x="-14" y="-14" width="28" height="22" rx="4" fill="#9fb4d8"/><polygon points="-14,8 14,8 30,120 -30,120" fill="rgba(255,226,122,.3)"/></g>
+      <rect x="85" y="136" width="170" height="6" fill="rgba(255,226,122,.55)"/>
+      <text x="170" y="162" fill="#e8f0ff" font-size="13" text-anchor="middle">넓게 퍼짐 → 어둡고 덜 뜨거움</text>
+      <text x="8" y="18" fill="#9fb4d8" font-size="13">태양 고도가 낮을 때(겨울)</text>
+    </svg>
+  </div>
+  <p class="cap">그림은 이해를 돕는 모식도입니다.</p>
+  <p>같은 손전등 빛도 바로 위에서 비추면 좁은 곳에 모여 밝고, 비스듬히 비추면 넓게 퍼져 어둡습니다. 햇빛도 같습니다. 같은 넓이의 땅이 받는 햇빛의 세기는 태양 고도가 낮아질수록 줄어듭니다(태양 고도의 사인값에 비례). 서울의 정오 햇빛 세기를 계산해 보면 하지 무렵이 동지 무렵의 약 <span class="num" id="mRatio"></span>배입니다.</p></div>
+
+  <div class="step"><h3>⑤ 그래서 계절이 생긴다</h3>
+  <p>태양 고도가 높아 <b>한 번에 받는 햇빛이 세고</b>, 낮이 길어 <b>햇빛을 받는 시간도 긴</b> 때가 여름입니다. 반대로 고도가 낮고 낮이 짧은 때가 겨울입니다. 자전축 기울기를 0°로 바꾸면 직하점이 늘 적도에 머물고, 어느 위도든 1년 내내 낮 길이와 남중 고도가 거의 같아져 계절 차이가 거의 사라집니다.</p></div>
+
+  <div class="step"><h3>⑥ 남반구는 계절이 반대다</h3>
+  <p>북반구가 태양 쪽으로 기운 6~7월에 남반구는 태양 반대쪽으로 기울어 있어 겨울입니다. 그래서 호주 시드니에서는 12월에 여름, 6~7월에 겨울을 맞습니다. 표의 시드니 줄을 북반구 줄과 비교해 보세요.</p></div>
+
+  <div class="step"><h3>⑦ 극지방: 하루 종일 해가 지지 않거나 뜨지 않는 날</h3>
+  <p>북극권(북위 약 66.6°)보다 북쪽에서는 하지 무렵 해가 하루 종일 지지 않는 <b>백야</b>, 동지 무렵 해가 하루 종일 뜨지 않는 <b>극야</b>가 나타납니다. 남극권에서는 계절이 반대입니다. 이 페이지의 식으로 2026년을 계산하면 북극점에서 해가 하루 종일 지지 않는 날은 약 <span class="num" id="mPolar"></span>일입니다.</p></div>
+
+  <div class="step"><h3>⑧ 거리 때문이 아니다</h3>
+  <p>지구의 공전 궤도는 원에 가까운 타원이라 태양과의 거리가 조금 달라지지만, 가장 가까운 때는 <b>1월 초</b>, 가장 먼 때는 <b>7월 초</b>입니다. 거리 차이로 생기는 햇빛 세기 차이는 약 <span class="num" id="mDist"></span>%이고, 이것만으로는 북반구의 여름·겨울을 설명할 수 없습니다. 남반구와 북반구의 계절이 반대라는 사실도 거리가 원인이 아님을 보여 줍니다.</p></div>
+
+  <div class="row" style="margin:10px 0">
+    <button id="mSummer">하지 무렵으로 보기</button>
+    <button id="mWinter">동지 무렵으로 보기</button>
+    <button id="mZero">기울기 0°로 보기</button>
+    <button id="mReal">실제 기울기로</button>
+  </div>
+
+  <div class="quiz"><b>생각해 보기</b><br>
+  1. 하지 무렵, 서울과 시드니 중 낮이 더 긴 곳은 어디일까요? 표에서 확인해 보세요.<br>
+  2. 자전축 기울기를 0°로 바꾸고 1년 재생을 눌러 보세요. 서울의 남중 고도는 어떻게 되나요?<br>
+  3. 기울기를 40°로 키우면 북극권과 회귀선은 어디로 움직일까요? 여름과 겨울의 차이는 커질까요, 작아질까요?<br>
+  4. 지구가 태양과 가장 가까운 1월에 서울은 왜 추울까요?<br>
+  5. 적도는 1년 내내 낮 길이가 거의 같습니다. 그렇다면 적도 지방에는 여름·겨울 대신 어떤 계절 변화가 있을까요?</div>
+  <p class="note">참고: 태양 적위·균시차·황경은 NOAA Solar Calculator의 식(Meeus 「Astronomical Algorithms」 기반, gml.noaa.gov/grad/solcalc/calcdetails.html), 일출·일몰 기준(천정각 90.833°)은 NOAA "General Solar Position Calculations"(gml.noaa.gov/grad/solcalc/solareqns.PDF), 지구-태양 거리는 미 해군천문대(USNO) "Approximate Solar Coordinates"(aa.usno.navy.mil/faq/sun_approx), 2026년 분점·지점·근일점·원일점 시각은 USNO "Earth's Seasons"(aa.usno.navy.mil/data/Earth_Seasons), 근일점·원일점 거리와 자전축 기울기 23.44°는 NASA Earth Fact Sheet(nssdc.gsfc.nasa.gov/planetary/factsheet/earthfact.html). 기울기를 23.44°가 아닌 값으로 바꾼 화면은 "만약 그렇다면"을 보여 주는 가상 계산입니다. 설명은 중학생 눈높이로 단순화했습니다.</p>
+</div></div>
+<div id="tip"></div>
+
+<script src="../assets/three.min.js"></script>
+<script src="../assets/textures.js"></script>
+<script src="../assets/globe.js"></script>
+<script>
+/* =========================================================
+   계절이 생기는 이유
+   - 태양 적위·균시차·황경: NOAA Solar Calculator (Meeus 기반) https://gml.noaa.gov/grad/solcalc/calcdetails.html
+   - 일출·일몰 천정각 90.833°: NOAA GML "General Solar Position Calculations"
+     https://gml.noaa.gov/grad/solcalc/solareqns.PDF
+   - 지구-태양 거리(AU): USNO "Approximate Solar Coordinates"
+     https://aa.usno.navy.mil/faq/sun_approx
+   - 2026년 분점·지점·근일점·원일점(UT): USNO Earth's Seasons
+     https://aa.usno.navy.mil/data/Earth_Seasons
+   - 자전축 기울기 23.44°, 근일점 147.095·원일점 152.100·장반경 149.598 (백만 km):
+     NASA Earth Fact Sheet https://nssdc.gsfc.nasa.gov/planetary/factsheet/earthfact.html
+   ========================================================= */
+const D2R = Math.PI / 180, R2D = 180 / Math.PI;
+const YEAR = 2026;                 // 평년(365일)
+const EPS0 = 23.44;                // 실제 자전축 기울기(°), NASA Fact Sheet
+const AU_KM = 149.598e6;           // 1 AU ≈ 장반경, NASA Fact Sheet (USNO 식의 R 을 km 로 바꿀 때 사용)
+const PERI_KM = 147.095e6, APH_KM = 152.100e6; // NASA Fact Sheet
+// USNO Earth's Seasons 2026 (UT)
+const EV = {
+  peri: Date.UTC(2026, 0, 3, 17, 15), aph: Date.UTC(2026, 6, 6, 17, 30),
+  mar: Date.UTC(2026, 2, 20, 14, 46), jun: Date.UTC(2026, 5, 21, 8, 24),
+  sep: Date.UTC(2026, 8, 23, 0, 5), dec: Date.UTC(2026, 11, 21, 20, 50)
+};
+const KST = 9 * 60; // 한국 표준시 = UTC+9
+
+/* 한국 시각의 '1월 1일부터 n번째 날'과 시각(분) → UTC 밀리초 */
+const toMs = (doy, kstMin) => Date.UTC(YEAR, 0, 1) + (doy - 1) * 864e5 + (kstMin - KST) * 6e4;
+/* UTC 밀리초 → 한국 시각의 (doy, 분) */
+function fromMs(ms) {
+  const k = ms + KST * 6e4, d0 = Date.UTC(YEAR, 0, 1);
+  const doy = Math.floor((k - d0) / 864e5) + 1;
+  const min = Math.round(((k - d0) % 864e5) / 6e4);
+  return { doy, min };
+}
+
+/* ---------- 태양 위치 계산 ---------- */
+function solar(ms, tilt) {
+  // NOAA Solar Calculator(Meeus 「Astronomical Algorithms」 기반) 식 — https://gml.noaa.gov/grad/solcalc/main.js
+  const jd = ms / 864e5 + 2440587.5, t = (jd - 2451545.0) / 36525.0;          // 율리우스 세기
+  const L0 = ((280.46646 + t * (36000.76983 + t * 0.0003032)) % 360 + 360) % 360; // 평균 황경
+  const M = 357.52911 + t * (35999.05029 - 0.0001537 * t);                       // 평균 근점 이각
+  const e = 0.016708634 - t * (0.000042037 + 0.0000001267 * t);                  // 궤도 이심률
+  const mr = M * D2R;
+  const Cc = Math.sin(mr) * (1.914602 - t * (0.004817 + 0.000014 * t)) + Math.sin(2 * mr) * (0.019993 - 0.000101 * t) + Math.sin(3 * mr) * 0.000289;
+  const omega = 125.04 - 1934.136 * t;
+  const lam = L0 + Cc - 0.00569 - 0.00478 * Math.sin(omega * D2R);              // 태양 겉보기 황경
+  const sec = 21.448 - t * (46.8150 + t * (0.00059 - t * 0.001813));
+  const eps = 23 + (26 + sec / 60) / 60 + 0.00256 * Math.cos(omega * D2R);       // 실제 자전축 기울기(황도 경사)
+  let y = Math.tan(eps * D2R / 2); y *= y;
+  const l0r = L0 * D2R;
+  const eqtime = 4 * R2D * (y * Math.sin(2 * l0r) - 2 * e * Math.sin(mr) + 4 * e * y * Math.sin(mr) * Math.cos(2 * l0r)
+    - 0.5 * y * y * Math.sin(4 * l0r) - 1.25 * e * e * Math.sin(2 * mr));       // 균시차(분)
+  // 적위: sin(적위) = sin(기울기)·sin(황경). 기울기를 바꾸면 그 값으로 계산(가상)
+  const tiltUse = Math.abs(tilt - EPS0) < 0.05 ? eps : tilt;
+  const decl = Math.asin(Math.sin(tiltUse * D2R) * Math.sin(lam * D2R)) * R2D;
+  // 직하점 경도: 진태양시가 정오가 되는 경도 (NOAA: 진태양시 = UTC분 + 균시차 + 4·경도)
+  const d = new Date(ms), utcMin = d.getUTCHours() * 60 + d.getUTCMinutes() + d.getUTCSeconds() / 60;
+  let lon = (720 - utcMin - eqtime) / 4;
+  lon = ((lon + 540) % 360 + 360) % 360 - 180;
+  // 지구-태양 거리(AU): USNO 근사식 https://aa.usno.navy.mil/faq/sun_approx
+  const D = jd - 2451545.0, ga = (357.529 + 0.98560028 * D) * D2R;
+  const R = 1.00014 - 0.01671 * Math.cos(ga) - 0.00014 * Math.cos(2 * ga);
+  const L = (lam % 360 + 360) % 360;
+  return { decl, lon, L, R, eqtime };
+}
+
+/* 낮 길이(시간)·남중 고도(°) — NOAA 일출 식(천정각 90.833°) */
+function dayInfo(lat, decl) {
+  const la = Math.max(-89.99, Math.min(89.99, lat)) * D2R, de = decl * D2R;
+  const c = Math.cos(90.833 * D2R) / (Math.cos(la) * Math.cos(de)) - Math.tan(la) * Math.tan(de);
+  let hours, polar = '';
+  if (c <= -1) { hours = 24; polar = 'w'; }        // 백야
+  else if (c >= 1) { hours = 0; polar = 'k'; }     // 극야
+  else hours = 2 * Math.acos(c) * R2D / 15;
+  const alt = 90 - Math.abs(lat - decl);           // 기하학적 남중 고도(굴절 제외)
+  return { hours, polar, alt };
+}
+const fmtH = h => { const m = Math.round(h * 60); return `${Math.floor(m / 60)}시간 ${String(m % 60).padStart(2, '0')}분`; };
+const fmtLat = v => `${Math.abs(v).toFixed(1)}°${v >= 0 ? 'N' : 'S'}`;
+const fmtLon = v => `${Math.abs(v).toFixed(1)}°${v >= 0 ? 'E' : 'W'}`;
+const sunPct = alt => alt <= 0 ? 0 : Math.sin(alt * D2R) * 100;
+
+/* ---------- 상태 ---------- */
+const S = { doy: 172, kst: 720, tilt: EPS0, play: false, dayPlay: false, speed: 18, follow: false,
+  show: { shade: true, term: true, lines: true, sub: true, cloud: true, grid: false } };
+let SUN = null;
+
+/* ---------- 지구본 ---------- */
+const G = Globe.create({ start: { lat: 20, lon: 127 }, spin: false, spinSpeed: 0.05 });
+const C = { eq: '#ff7a7a', trop: '#ffb347', circ: '#8fe0ff', seoul: '#ff3b5c', sub: '#ffe27a', syd: '#6be39a' };
+
+/* 위치 표(행 누르면 이동). 서울·시드니 좌표: 서울 37.6°N 127.0°E, 시드니 33.9°S 151.2°E */
+const PLACES = [
+  { n: '북극점', lat: 90, lon: 127, color: '#c9d8ff' },
+  { n: '북극권', lat: 90 - EPS0, lon: 127, color: C.circ, fix: true },
+  { n: '서울', lat: 37.6, lon: 127.0, color: C.seoul, seoul: true },
+  { n: '북회귀선', lat: EPS0, lon: 127, color: C.trop, fix: true },
+  { n: '적도', lat: 0, lon: 127, color: C.eq },
+  { n: '시드니', lat: -33.9, lon: 151.2, color: C.syd }
+];
+G.addMarker(37.6, 127.0, { color: C.seoul });
+G.addLabel(37.6, 127.0, '서울', { color: C.seoul });
+G.addMarker(-33.9, 151.2, { color: C.syd });
+G.addLabel(-33.9, 151.2, '시드니', { color: C.syd });
+
+const grid = G.addGrid({ step: 30 }); grid.visible = false;
+
+/* 적도·회귀선·극권 (기울기에 따라 위치가 바뀜) */
+const lineGroup = new THREE.Group(); G.earthGroup.add(lineGroup);
+const LINE_DEF = [
+  { k: 'eq', name: '적도', f: () => 0, color: C.eq },
+  { k: 'tn', name: '북회귀선', f: t => t, color: C.trop },
+  { k: 'ts', name: '남회귀선', f: t => -t, color: C.trop },
+  { k: 'an', name: '북극권', f: t => 90 - t, color: C.circ },
+  { k: 'as', name: '남극권', f: t => -(90 - t), color: C.circ }
+];
+LINE_DEF.forEach(d => {
+  d.label = G.addLabel(0, 0, d.name, { color: d.color, cls: 'small', minFacing: 0.25 });
+  d.geo = new THREE.BufferGeometry();
+  d.geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(181 * 3), 3));
+  d.line = new THREE.Line(d.geo, new THREE.LineBasicMaterial({ color: d.color, transparent: true, opacity: .85, depthWrite: false }));
+  lineGroup.add(d.line);
+});
+function rebuildLines() {
+  LINE_DEF.forEach(d => {
+    d.lat = d.f(S.tilt);
+    const a = d.geo.attributes.position;
+    for (let i = 0; i <= 180; i++) { const v = G.ll2v(d.lat, -180 + i * 2, 1.006); a.setXYZ(i, v.x, v.y, v.z); }
+    a.needsUpdate = true; d.geo.computeBoundingSphere();
+    // 기울기 0이면 회귀선은 적도와 겹치고 극권은 극점이 되므로 숨김
+    d.hide = d.k !== 'eq' && S.tilt < 0.5;
+    d.line.visible = !d.hide;
+  });
+}
+
+/* 낮밤 경계선 */
+const termGeo = new THREE.BufferGeometry();
+termGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(181 * 3), 3));
+const termLine = new THREE.Line(termGeo, new THREE.LineBasicMaterial({ color: 0xffd36a, transparent: true, opacity: .9, depthWrite: false }));
+G.earthGroup.add(termLine);
+function updateTerm(s) {
+  let u = new THREE.Vector3().crossVectors(s, new THREE.Vector3(0, 1, 0));
+  if (u.lengthSq() < 1e-6) u.set(1, 0, 0);
+  u.normalize(); const v = new THREE.Vector3().crossVectors(s, u).normalize();
+  const a = termGeo.attributes.position;
+  for (let i = 0; i <= 180; i++) {
+    const t = i / 180 * Math.PI * 2;
+    const p = u.clone().multiplyScalar(Math.cos(t)).add(v.clone().multiplyScalar(Math.sin(t))).multiplyScalar(1.008);
+    a.setXYZ(i, p.x, p.y, p.z);
+  }
+  a.needsUpdate = true; termGeo.computeBoundingSphere();
+}
+
+/* 태양 직하점 표시 + 햇빛 방향 막대 */
+const subGroup = new THREE.Group(); G.earthGroup.add(subGroup);
+const subDot = new THREE.Mesh(new THREE.SphereGeometry(0.022, 16, 12), new THREE.MeshBasicMaterial({ color: C.sub }));
+const subRing = new THREE.Mesh(new THREE.RingGeometry(0.03, 0.04, 32), new THREE.MeshBasicMaterial({ color: C.sub, transparent: true, opacity: .9, side: THREE.DoubleSide }));
+const rayGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+const subRay = new THREE.Line(rayGeo, new THREE.LineBasicMaterial({ color: C.sub, transparent: true, opacity: .8 }));
+subGroup.add(subDot, subRing, subRay);
+const subLabel = G.addLabel(0, 0, '☀ 태양 직하점', { color: C.sub, minFacing: 0.05 });
+
+/* 지표 위 경위도 → 위치 갱신 */
+function updateSubMarker(lat, lon) {
+  const p = G.ll2v(lat, lon, 1.02);
+  subDot.position.copy(p); subRing.position.copy(p); subRing.lookAt(p.clone().multiplyScalar(2));
+  const a = rayGeo.attributes.position;
+  const p0 = G.ll2v(lat, lon, 1.03), p1 = G.ll2v(lat, lon, 1.35);
+  a.setXYZ(0, p0.x, p0.y, p0.z); a.setXYZ(1, p1.x, p1.y, p1.z); a.needsUpdate = true;
+  subLabel.setPos(lat, lon);
+}
+
+/* ---------- 공전 궤도 그림 (2D, 모식도) ---------- */
+const oc = document.getElementById('orbit'), ox = oc.getContext('2d');
+// 화면 배치: 공전 궤도면을 비스듬히 위에서 본 모습.
+// 황도 좌표 X(춘분점 방향), Y(황경 90° 방향), Z(황도 북극). 화면 가로 = Y, 화면 세로(아래) = X·납작비율
+const OW = oc.width, OH = oc.height, OCX = OW / 2, OCY = OH / 2 + 10, ORX = 240, FLAT = 0.42;
+function orbitXY(helioLonDeg, rAU) {
+  const a = helioLonDeg * D2R, r = ORX * (rAU || 1);
+  return [OCX + r * Math.sin(a), OCY + r * FLAT * Math.cos(a)];
+}
+function drawOrbit() {
+  ox.clearRect(0, 0, OW, OH);
+  ox.fillStyle = '#060c1a'; ox.fillRect(0, 0, OW, OH);
+  // 궤도 (실제 이심률 0.0167 → 거의 원. 여기서는 원으로 그림)
+  ox.strokeStyle = 'rgba(160,190,255,.35)'; ox.lineWidth = 2;
+  ox.beginPath(); ox.ellipse(OCX, OCY, ORX, ORX * FLAT, 0, 0, Math.PI * 2); ox.stroke();
+  // 공전 방향 화살표 (지구 황경이 늘어나는 방향)
+  const arr = (lon) => { const [x1, y1] = orbitXY(lon), [x2, y2] = orbitXY(lon + 6); const ang = Math.atan2(y2 - y1, x2 - x1);
+    ox.fillStyle = 'rgba(160,190,255,.6)'; ox.beginPath(); ox.moveTo(x2 + 9 * Math.cos(ang), y2 + 9 * Math.sin(ang));
+    ox.lineTo(x2 + 9 * Math.cos(ang + 2.5), y2 + 9 * Math.sin(ang + 2.5)); ox.lineTo(x2 + 9 * Math.cos(ang - 2.5), y2 + 9 * Math.sin(ang - 2.5)); ox.fill(); };
+  [45, 135, 225, 315].forEach(arr);
+  // 분점·지점 위치(지구의 태양 중심 황경 = 태양 황경 + 180°)
+  const marks = [[EV.mar, '춘분'], [EV.jun, '하지'], [EV.sep, '추분'], [EV.dec, '동지']];
+  ox.font = 'bold 20px "Malgun Gothic",sans-serif'; ox.textAlign = 'center';
+  marks.forEach(([ms, n]) => {
+    const s = solar(ms, EPS0), [x, y] = orbitXY(s.L + 180);
+    ox.fillStyle = 'rgba(255,255,255,.55)'; ox.beginPath(); ox.arc(x, y, 5, 0, 7); ox.fill();
+    const dx = x - OCX, dy = y - OCY, k = 1 + 34 / Math.hypot(dx, dy / FLAT * 0.6);
+    ox.fillStyle = '#cfe0ff'; ox.fillText(n, OCX + dx * k, OCY + dy * k + (dy > 0 ? 18 : 0) + 7);
+  });
+  // 근일점·원일점
+  ox.font = '15px "Malgun Gothic",sans-serif';
+  [[EV.peri, '근일점(1월 초)', '#ffb347'], [EV.aph, '원일점(7월 초)', '#ffb347']].forEach(([ms, n, c]) => {
+    const s = solar(ms, EPS0), [x, y] = orbitXY(s.L + 180);
+    ox.strokeStyle = c; ox.lineWidth = 2; ox.beginPath(); ox.moveTo(x, y - 8); ox.lineTo(x, y + 8); ox.stroke();
+    ox.fillStyle = c; ox.fillText(n, x, y + (y > OCY ? 26 : -14));
+  });
+  const s = SUN, eLon = s.L + 180, [ex, ey] = orbitXY(eLon);
+  const behind = Math.cos(eLon * D2R) < 0; // 지구가 태양 뒤쪽(화면 위쪽)에 있음
+  const drawSun = () => {
+    const gr = ox.createRadialGradient(OCX, OCY, 4, OCX, OCY, 46);
+    gr.addColorStop(0, '#fff6c8'); gr.addColorStop(.45, '#ffd34d'); gr.addColorStop(1, 'rgba(255,170,40,0)');
+    ox.fillStyle = gr; ox.beginPath(); ox.arc(OCX, OCY, 46, 0, 7); ox.fill();
+    ox.fillStyle = '#3a2a00'; ox.font = 'bold 17px "Malgun Gothic",sans-serif'; ox.textAlign = 'center'; ox.fillText('태양', OCX, OCY + 6);
+  };
+  const drawEarth = () => {
+    const er = 17;
+    // 햇빛 방향(화면상): 지구 → 태양
+    const sa = Math.atan2(OCY - ey, OCX - ex);
+    ox.fillStyle = '#0d1f3c'; ox.beginPath(); ox.arc(ex, ey, er, 0, 7); ox.fill();
+    ox.fillStyle = '#4fa3ff'; ox.beginPath(); ox.arc(ex, ey, er, sa - Math.PI / 2, sa + Math.PI / 2); ox.closePath(); ox.fill();
+    ox.strokeStyle = 'rgba(255,255,255,.5)'; ox.lineWidth = 1.5; ox.beginPath(); ox.arc(ex, ey, er, 0, 7); ox.stroke();
+    // 자전축: 황도 북극(Z)에서 황경 90° 방향(Y)으로 기울어짐 → 공전 중 늘 같은 방향
+    const t = S.tilt * D2R, al = 34;
+    const tx = Math.sin(t) * al, ty = -Math.cos(t) * al;
+    ox.strokeStyle = '#ffffff'; ox.lineWidth = 2.5;
+    ox.beginPath(); ox.moveTo(ex - tx, ey - ty); ox.lineTo(ex + tx, ey + ty); ox.stroke();
+    ox.fillStyle = '#ff6b86'; ox.beginPath(); ox.arc(ex + tx, ey + ty, 4.5, 0, 7); ox.fill();
+    ox.fillStyle = '#ff6b86'; ox.font = 'bold 14px "Malgun Gothic",sans-serif'; ox.textAlign = 'left'; ox.fillText('N', ex + tx + 6, ey + ty);
+  };
+  if (behind) { drawEarth(); drawSun(); } else { drawSun(); drawEarth(); }
+  ox.font = '14px "Malgun Gothic",sans-serif'; ox.textAlign = 'left'; ox.fillStyle = 'rgba(200,215,240,.75)';
+  ox.fillText('흰 막대 = 자전축 (빨간 점 = 북극 쪽)', 10, 22);
+  ox.textAlign = 'right'; ox.fillText('크기·거리 비율은 실제와 다름', OW - 10, OH - 10);
+}
+
+/* ---------- 계산 결과를 화면에 ---------- */
+const $ = id => document.getElementById(id);
+const MONTH_START = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
+const doyToMD = d => { let m = 11; while (MONTH_START[m] >= d) m--; return [m + 1, d - MONTH_START[m]]; };
+
+function update() {
+  const ms = toMs(S.doy, S.kst);
+  SUN = solar(ms, S.tilt);
+  const [m, d] = doyToMD(S.doy);
+  $('dateTxt').textContent = `${m}월 ${d}일`;
+  $('timeTxt').textContent = `${String(Math.floor(S.kst / 60)).padStart(2, '0')}:${String(S.kst % 60).padStart(2, '0')}`;
+  $('tiltTxt').textContent = S.tilt.toFixed(1) + '°' + (Math.abs(S.tilt - EPS0) < 0.05 ? ' (실제)' : ' (가상)');
+  document.querySelectorAll('[data-tilt]').forEach(b => b.classList.toggle('on', Math.abs(+b.dataset.tilt - S.tilt) < 0.05));
+
+  G.setSubsolar(SUN.decl, SUN.lon);
+  updateSubMarker(SUN.decl, SUN.lon);
+  updateTerm(G.ll2v(SUN.decl, SUN.lon, 1));
+  if (S.follow) G.flyTo(SUN.decl, SUN.lon);
+
+  // 표
+  const rows = PLACES.map((p, i) => {
+    const lat = p.fix ? (p.n === '북극권' ? 90 - EPS0 : EPS0) : p.lat;
+    const r = dayInfo(lat, SUN.decl);
+    const tag = r.polar === 'w' ? '<span class="pd w">백야</span>' : r.polar === 'k' ? '<span class="pd k">극야</span>' : '';
+    const alt = r.alt > 0 ? r.alt.toFixed(1) + '°' : '뜨지 않음';
+    return `<tr class="click${p.seoul ? ' seoul' : ''}" data-i="${i}" title="누르면 지구본이 이곳으로 이동합니다">
+      <td><span class="dot" style="background:${p.color}"></span>${p.n}<br><span style="font-size:10px;color:var(--sub);font-weight:400">${fmtLat(lat)}</span></td>
+      <td class="n">${fmtH(r.hours)}${tag}</td><td class="n">${alt}</td><td class="n">${Math.round(sunPct(r.alt))}</td></tr>`;
+  }).join('');
+  $('lat').innerHTML = `<tr><th>장소</th><th class="n">낮 길이</th><th class="n">남중 고도</th><th class="n">햇빛*</th></tr>${rows}`;
+
+  // 궤도 그림 아래 글
+  const km = SUN.R * AU_KM;
+  $('orbitTxt').innerHTML = `지금 지구–태양 거리: 약 <b>${(km / 1e8).toFixed(3)}억 km</b> (USNO 근사식) · 태양 직하점 <b style="color:${C.sub}">${fmtLat(SUN.decl)}, ${fmtLon(SUN.lon)}</b><br>위에서 비스듬히 내려다본 그림입니다. 공전하는 동안 자전축(흰 막대)은 늘 같은 쪽으로 기울어 있습니다.`;
+  drawOrbit();
+  updateInfo();
+}
+
+/* 설명 패널 */
+function phase() {
+  const L = SUN.L; // 태양 황경: 0 춘분, 90 하지, 180 추분, 270 동지
+  const near = (a, w = 12) => Math.abs(((L - a + 540) % 360) - 180) <= w;
+  if (near(0)) return 'mar'; if (near(90)) return 'jun'; if (near(180)) return 'sep'; if (near(270)) return 'dec';
+  if (L < 90) return 'spring'; if (L < 180) return 'summer'; if (L < 270) return 'autumn'; return 'winter';
+}
+const INFO = {
+  mar: ['춘분 무렵: 직하점이 적도 위', '태양이 적도 바로 위에 있어 북반구와 남반구가 햇빛을 거의 똑같이 받습니다. 지구 어디서나 낮과 밤의 길이가 거의 같아집니다. 이제 북반구는 봄, 남반구는 가을로 접어듭니다.'],
+  jun: ['하지 무렵: 직하점이 북회귀선 근처', '북반구가 태양 쪽으로 가장 많이 기울어진 때입니다. 서울은 1년 중 해가 가장 높이 뜨고 낮이 가장 깁니다. 북극권 안쪽은 해가 지지 않는 백야, 남극권 안쪽은 해가 뜨지 않는 극야입니다. 남반구의 시드니는 겨울입니다.'],
+  sep: ['추분 무렵: 직하점이 다시 적도 위', '춘분처럼 낮과 밤의 길이가 거의 같습니다. 이제 북반구는 가을, 남반구는 봄으로 접어듭니다.'],
+  dec: ['동지 무렵: 직하점이 남회귀선 근처', '북반구가 태양 반대쪽으로 가장 많이 기울어진 때입니다. 서울은 해가 가장 낮게 뜨고 낮이 가장 짧습니다. 북극권 안쪽은 극야, 남극권 안쪽은 백야입니다. 시드니는 한여름입니다.'],
+  spring: ['춘분과 하지 사이', '직하점이 적도에서 북회귀선 쪽으로 올라가는 중입니다. 북반구는 낮이 점점 길어지고 해가 점점 높이 뜹니다.'],
+  summer: ['하지와 추분 사이', '직하점이 북회귀선에서 적도 쪽으로 내려오는 중입니다. 북반구는 낮이 점점 짧아집니다. 낮이 가장 긴 하지보다 한두 달 늦게 가장 더운 까닭은 땅과 바다가 데워지는 데 시간이 걸리기 때문입니다.'],
+  autumn: ['추분과 동지 사이', '직하점이 적도에서 남회귀선 쪽으로 내려가는 중입니다. 북반구는 낮이 짧아지고 해가 낮게 뜹니다.'],
+  winter: ['동지와 춘분 사이', '직하점이 남회귀선에서 적도 쪽으로 올라오는 중입니다. 북반구는 낮이 조금씩 길어집니다.']
+};
+function updateInfo() {
+  const sd = dayInfo(37.6, SUN.decl);
+  let t, b;
+  if (S.tilt < 0.5) {
+    t = '자전축이 기울지 않았다면? (가상)';
+    b = '직하점이 1년 내내 적도에 머뭅니다. 어느 날짜를 골라도 서울의 남중 고도와 낮 길이가 거의 같아서 여름과 겨울의 차이가 거의 사라집니다. ▶ 1년 재생을 눌러 표의 숫자가 거의 변하지 않는지 확인해 보세요. (거리 변화 때문에 햇빛 세기는 1년 동안 약 7% 오르내립니다.)';
+  } else {
+    [t, b] = INFO[phase()];
+    if (Math.abs(S.tilt - EPS0) >= 0.05) {
+      b = `<b>가상: 자전축 기울기 ${S.tilt.toFixed(1)}°</b> — 회귀선은 ${S.tilt.toFixed(1)}°, 극권은 ${(90 - S.tilt).toFixed(1)}°로 옮겨집니다. ` +
+        (S.tilt > EPS0 ? '기울기가 클수록 직하점이 더 멀리 오르내려 여름과 겨울의 차이가 커집니다. ' : '기울기가 작을수록 여름과 겨울의 차이가 줄어듭니다. ') + b;
+    }
+  }
+  $('info').innerHTML = `<h3>${t}</h3><p>${b}</p>
+    <p><b>지금 서울</b>: 낮 길이 ${fmtH(sd.hours)}, 남중 고도 ${sd.alt.toFixed(1)}°, 태양 직하점 ${fmtLat(SUN.decl)}</p>
+    <p class="src">계산: NOAA Solar Calculator 식(적위·균시차·공전 위치·일출), USNO 근사식(지구–태양 거리). 분점·지점 날짜: USNO 2026년. 지구본의 구름·질감은 실제 날짜의 날씨가 아닙니다.${Math.abs(S.tilt - EPS0) >= 0.05 ? ' 기울기를 바꾼 값은 가상 계산입니다.' : ''}</p>`;
+}
+
+/* 오해 바로잡기 숫자 (계산) */
+(function () {
+  const ratio = (APH_KM / PERI_KM) ** 2;
+  $('mythNum').innerHTML = `거리: 근일점 약 <b>1억 4,710만 km</b>, 원일점 약 <b>1억 5,210만 km</b>(NASA). 거리 차이로 생기는 햇빛 세기 차이는 약 <b>${((ratio - 1) * 100).toFixed(0)}%</b>입니다. 그런데 서울 정오의 햇빛 세기는 하지가 동지의 약 <b id="mythR"></b>배입니다. 계절은 거리보다 <b>자전축 기울기</b> 때문입니다.`;
+  $('mDist').textContent = ((ratio - 1) * 100).toFixed(0);
+  // 서울 하지·동지 (2026년 USNO 시각에 맞춘 적위)
+  const dj = solar(EV.jun, EPS0).decl, dd = solar(EV.dec, EPS0).decl;
+  const sj = dayInfo(37.6, dj), sw = dayInfo(37.6, dd);
+  const r = sunPct(sj.alt) / sunPct(sw.alt);
+  $('mythR').textContent = r.toFixed(1);
+  $('mS1').textContent = sj.alt.toFixed(1) + '°'; $('mS2').textContent = fmtH(sj.hours);
+  $('mW1').textContent = sw.alt.toFixed(1) + '°'; $('mW2').textContent = fmtH(sw.hours);
+  $('mRatio').textContent = r.toFixed(1);
+  // 북극점에서 해가 하루 종일 지지 않는 날 수(2026년, 한국 시각 정오 기준 적위로 셈)
+  let n = 0;
+  for (let d = 1; d <= 365; d++) if (dayInfo(90, solar(toMs(d, 720), EPS0).decl).polar === 'w') n++;
+  $('mPolar').textContent = n;
+})();
+
+/* ---------- 조작 ---------- */
+const doyEl = $('doy'), kstEl = $('kst'), tiltEl = $('tilt');
+function setDate(doy, kst) {
+  S.doy = ((Math.round(doy) - 1) % 365 + 365) % 365 + 1; doyEl.value = S.doy;
+  if (kst != null) { S.kst = kst; kstEl.value = kst; }
+  update();
+}
+function setTilt(v) { S.tilt = Math.max(0, Math.min(45, v)); tiltEl.value = S.tilt; rebuildLines(); update(); }
+function stopPlay() { S.play = false; $('play').classList.remove('on'); $('play').textContent = '▶ 1년 재생'; }
+function stopDay() { S.dayPlay = false; $('dayPlay').classList.remove('on'); $('dayPlay').textContent = '▶ 하루 흐름'; }
+
+doyEl.addEventListener('input', () => { stopPlay(); setDate(+doyEl.value); });
+kstEl.addEventListener('input', () => { stopDay(); S.kst = +kstEl.value; update(); });
+tiltEl.addEventListener('input', () => setTilt(+tiltEl.value));
+document.querySelectorAll('[data-tilt]').forEach(b => b.onclick = () => setTilt(+b.dataset.tilt));
+$('play').onclick = () => { S.play = !S.play; $('play').classList.toggle('on', S.play); $('play').textContent = S.play ? '■ 멈춤' : '▶ 1년 재생'; };
+$('dayPlay').onclick = () => { S.dayPlay = !S.dayPlay; $('dayPlay').classList.toggle('on', S.dayPlay); $('dayPlay').textContent = S.dayPlay ? '■ 멈춤' : '▶ 하루 흐름'; };
+$('speed').onchange = e => S.speed = +e.target.value;
+// 프리셋: 2026년 분점·지점(USNO, UT)을 한국 시각 날짜로 바꾼 날, 정오
+const PRESET = { 79: EV.mar, 172: EV.jun, 266: EV.sep, 356: EV.dec };
+document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { stopPlay(); setDate(fromMs(PRESET[b.dataset.p]).doy, 720); });
+$('goPeri').onclick = () => { stopPlay(); const k = fromMs(EV.peri); setDate(k.doy, Math.round(k.min / 10) * 10); };
+$('goAph').onclick = () => { stopPlay(); const k = fromMs(EV.aph); setDate(k.doy, Math.round(k.min / 10) * 10); };
+
+function applyShow() {
+  const sh = S.show;
+  G.setNightLights(sh.shade ? 1.3 : 0);
+  G.sun.intensity = sh.shade ? 1.25 : 0.25;
+  G.ambient.intensity = sh.shade ? 0.55 : 1.35;
+  termLine.visible = sh.term;
+  lineGroup.visible = sh.lines;
+  subGroup.visible = sh.sub; subLabel.visible = sh.sub;
+  G.clouds.visible = sh.cloud;
+  grid.visible = sh.grid;
+}
+document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { const k = b.dataset.t; S.show[k] = !S.show[k]; b.classList.toggle('on', S.show[k]); applyShow(); });
+
+function setFollow(v) { S.follow = v; $('follow').classList.toggle('on', v); if (v) G.flyTo(SUN.decl, SUN.lon); }
+$('follow').onclick = () => setFollow(!S.follow);
+let spinOn = false;
+$('spin').onclick = () => { spinOn = !spinOn; G.setSpin(spinOn); $('spin').classList.toggle('on', spinOn); if (spinOn) setFollow(false); };
+function stopMove() { setFollow(false); spinOn = false; G.setSpin(false); $('spin').classList.remove('on'); }
+const VIEWS = {
+  seoul: () => G.flyTo(37.6, 127, 4.0),
+  sun: () => G.flyTo(SUN.decl, SUN.lon, 4.4),
+  side: () => G.flyTo(0, SUN.lon - 90, 4.4),   // 새벽 쪽 경계를 옆에서: 극지방 낮밤이 잘 보임
+  np: () => G.flyTo(90, SUN.lon, 4.4),
+  sp: () => G.flyTo(-90, SUN.lon, 4.4)
+};
+document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { stopMove(); VIEWS[b.dataset.v](); });
+
+$('lat').addEventListener('click', e => {
+  const tr = e.target.closest('tr[data-i]'); if (!tr) return;
+  const p = PLACES[+tr.dataset.i]; stopMove();
+  G.flyTo(p.fix ? (p.n === '북극권' ? 90 - EPS0 : EPS0) : p.lat, p.lon, 3.6);
+});
+
+/* 지구본 위에 마우스: 그 위도의 낮 길이·남중 고도 */
+const tip = $('tip');
+G.onHover(e => {
+  const h = G.pick(e);
+  if (!h || !SUN) { tip.style.display = 'none'; return; }
+  const r = dayInfo(h.lat, SUN.decl);
+  tip.innerHTML = `${fmtLat(h.lat)}, ${fmtLon(h.lon)}<br>낮 길이 ${fmtH(r.hours)}${r.polar === 'w' ? ' (백야)' : r.polar === 'k' ? ' (극야)' : ''}<br>남중 고도 ${r.alt > 0 ? r.alt.toFixed(1) + '°' : '뜨지 않음'}`;
+  tip.style.left = e.clientX + 14 + 'px'; tip.style.top = e.clientY + 14 + 'px'; tip.style.display = 'block';
+});
+$('gl').addEventListener('pointerleave', () => tip.style.display = 'none');
+$('gl').addEventListener('pointerdown', () => setFollow(false));
+
+/* 원리 창 */
+const modal = $('modal');
+$('why').onclick = () => modal.classList.add('open');
+$('mclose').onclick = () => modal.classList.remove('open');
+modal.addEventListener('click', e => { if (e.target === modal) modal.classList.remove('open'); });
+addEventListener('keydown', e => { if (e.key === 'Escape') modal.classList.remove('open'); });
+$('mSummer').onclick = () => { stopPlay(); setDate(fromMs(EV.jun).doy, 720); stopMove(); G.flyTo(0, SUN.lon - 90, 4.4); modal.classList.remove('open'); };
+$('mWinter').onclick = () => { stopPlay(); setDate(fromMs(EV.dec).doy, 720); stopMove(); G.flyTo(0, SUN.lon - 90, 4.4); modal.classList.remove('open'); };
+$('mZero').onclick = () => { setTilt(0); modal.classList.remove('open'); };
+$('mReal').onclick = () => { setTilt(EPS0); modal.classList.remove('open'); };
+
+/* ---------- 매 프레임 ---------- */
+let fDoy = S.doy - 1, fMin = S.kst, acc = 0;
+G.onFrame(dt => {
+  // 선 이름표: 지금 화면 정면보다 조금 왼쪽 경도에 붙임
+  const c = G.center();
+  LINE_DEF.forEach((d, i) => { d.label.setPos(d.lat + 0.8, c.lon - 28 + i * 3); d.label.visible = S.show.lines && !d.hide; });
+  let changed = false;
+  if (S.play) { fDoy = (fDoy + dt * S.speed) % 365; S.doy = Math.floor(fDoy) + 1; changed = true; }
+  else fDoy = S.doy - 1;
+  if (S.dayPlay) { fMin = (fMin + dt * 120) % 1440; S.kst = Math.floor(fMin / 10) * 10; changed = true; }
+  else fMin = S.kst;
+  if (changed) { acc += dt; if (acc > 0.05) { acc = 0; doyEl.value = S.doy; kstEl.value = S.kst; update(); } }
+});
+
+rebuildLines(); applyShow(); update();
+</script>
+</body>
+</html>
