@@ -5,27 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>지구본 탐구실</title>
 <link rel="stylesheet" href="assets/common.css">
-<style>
-body{overflow:auto}
-#gl{cursor:grab}
-.intro{position:relative;z-index:5;min-height:100vh;display:flex;align-items:center;justify-content:flex-end;padding:24px;pointer-events:none}
-.wrap{width:min(620px,100%);pointer-events:auto}
-.head{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:12px;backdrop-filter:blur(8px)}
-.head h1{margin:0 0 6px;font-size:28px;letter-spacing:-.5px}
-.head p{margin:0;color:var(--sub);font-size:13.5px;line-height:1.6}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.card{display:block;text-decoration:none;color:var(--tx);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;backdrop-filter:blur(8px);transition:transform .15s,border-color .15s,background .15s}
-.card:hover,.card:focus{transform:translateY(-2px);border-color:var(--ac);background:rgba(20,40,70,.9);outline:none}
-.card .ic{font-size:22px;line-height:1}
-.card h3{margin:6px 0 3px;font-size:15px}
-.card p{margin:0;font-size:12px;color:var(--sub);line-height:1.5}
-.card .sub{display:inline-block;margin-top:6px;font-size:10.5px;border:1px solid var(--line);border-radius:10px;padding:1px 7px;color:var(--sub)}
-.g-spin{left:16px;top:auto;bottom:16px;transform:none}
-.foot{margin-top:10px;font-size:11px;color:var(--sub);text-align:right}
-@media(max-width:820px){.intro{justify-content:center;align-items:flex-end}.grid{grid-template-columns:1fr}.head h1{font-size:22px}}
-</style>
 </head>
-<body>
+<body class="ui-home">
 <canvas id="gl"></canvas>
 
 <div class="intro"><div class="wrap">
@@ -33,36 +14,38 @@ body{overflow:auto}
     <h1>🌏 지구본 탐구실</h1>
     <p>지구본을 직접 돌리고 버튼을 눌러 보며 지구의 현상을 살펴보는 수업 자료입니다. 아래에서 주제를 고르세요. 주제 위에 마우스를 올리면 지구본이 그 지역으로 돌아갑니다.</p>
   </div>
-  <div class="grid" id="cards"></div>
+  <nav class="grid" id="cards" aria-label="탐구 주제"></nav>
   <div class="foot">각 주제의 수치와 출처는 주제 화면 안에 적혀 있습니다.</div>
 </div></div>
 
 <script src="assets/three.min.js"></script>
 <script src="assets/textures.js"></script>
+<script src="assets/ui.js"></script>
 <script src="assets/globe.js"></script>
 <script>
-const TOPICS = [
-  {href:'topics/ao.html',        ic:'🌀', t:'북극진동과 한파',        d:'북극진동 지수를 바꾸며 제트기류와 찬 공기의 남하를 관찰합니다.', sub:'과학 · 날씨와 기후', lat:70, lon:100},
-  {href:'topics/plates.html',    ic:'🧩', t:'대륙 이동과 판 구조론',  d:'2억 년 전부터 지금까지 대륙이 움직인 모습과 판의 경계를 봅니다.', sub:'과학 · 지구계', lat:0, lon:160},
-  {href:'topics/seasons.html',   ic:'☀️', t:'계절이 생기는 이유',     d:'지구 자전축의 기울기와 공전 위치에 따라 낮 길이와 태양 고도가 어떻게 바뀌는지 봅니다.', sub:'과학 · 태양계', lat:23, lon:127},
-  {href:'topics/timezones.html', ic:'🕒', t:'시차와 날짜변경선',      d:'경도와 시간의 관계, 날짜변경선을 넘을 때 날짜가 바뀌는 원리를 봅니다.', sub:'사회 · 지리', lat:10, lon:180},
-  {href:'topics/routes.html',    ic:'🚢', t:'북극항로와 수에즈 항로', d:'부산에서 유럽까지 두 항로의 길이와 지나는 곳을 비교합니다.', sub:'사회 · 지리', lat:60, lon:70},
-  {href:'topics/population.html',ic:'🏙️', t:'세계 인구와 도시 분포',  d:'밤의 불빛과 대도시 인구로 사람들이 어디에 모여 사는지 봅니다.', sub:'사회 · 지리', lat:25, lon:90},
-  {href:'topics/sealevel.html',  ic:'🌊', t:'해수면 상승과 빙하 감소', d:'해수면이 오르면 어느 해안이 잠기는지, 빙하가 얼마나 녹으면 그렇게 되는지 봅니다.', sub:'과학 · 기후 변화', lat:25, lon:95}
-];
-
 const G = Globe.create({ start:{lat:25, lon:110}, offsetX:0.2, dist:4.2, spinSpeed:0.05 });
 G.labelsVisible = false;
 
 const box = document.getElementById('cards');
-TOPICS.forEach(t => {
+GlobeUI.topics.forEach(t => {
   const a = document.createElement('a');
   a.className = 'card'; a.href = t.href;
   a.innerHTML = `<div class="ic">${t.ic}</div><h3>${t.t}</h3><p>${t.d}</p><span class="sub">${t.sub}</span>`;
-  let was = false;
-  const go = () => { was = G.getSpin(); G.setSpin(false); G.flyTo(t.lat, t.lon); };
-  a.addEventListener('mouseenter', go); a.addEventListener('focus', go);
-  a.addEventListener('mouseleave', () => { if (was) G.setSpin(true); });
+  let was;
+  const go = () => {
+    if (was === undefined) was = G.getSpin();
+    G.setSpin(false);
+    G.flyTo(t.lat, t.lon);
+  };
+  const leave = () => {
+    if (a.matches(':hover, :focus')) return;
+    if (was) G.setSpin(true);
+    was = undefined;
+  };
+  a.addEventListener('mouseenter', go);
+  a.addEventListener('focus', go);
+  a.addEventListener('mouseleave', leave);
+  a.addEventListener('blur', leave);
   box.appendChild(a);
 });
 </script>

@@ -281,12 +281,16 @@
     }
 
     /* ---------- 크기·루프 ---------- */
+    function frameGlobe() {
+      const w = innerWidth, h = innerHeight;
+      if (window.GlobeUI) window.GlobeUI.frame(camera, w, h, o.offsetX);
+      else camera.setViewOffset(w, h, w > 820 ? w * o.offsetX : 0, 0, w, h);
+    }
+    addEventListener('globe-layout', frameGlobe);
     function resize() {
       const w = innerWidth, h = innerHeight;
       renderer.setSize(w, h, false);
-      camera.aspect = w / h;
-      camera.setViewOffset(w, h, w > 820 ? w * o.offsetX : 0, 0, w, h);
-      camera.updateProjectionMatrix();
+      frameGlobe();
     }
     addEventListener('resize', resize); resize();
 

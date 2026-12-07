@@ -6,23 +6,22 @@
 <title>계절이 생기는 이유</title>
 <link rel="stylesheet" href="../assets/common.css">
 <style>
-#ctrl{width:340px}
-.lbl{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;color:var(--sub);margin-top:4px}
-.lbl b{color:var(--tx);font-size:14px}
+.lbl{display:flex;justify-content:space-between;align-items:baseline;font-size:0.75rem;color:var(--sub);margin-top:4px}
+.lbl b{color:var(--tx);font-size:0.875rem}
 #orbit{width:100%;display:block;border-radius:8px;background:#060c1a}
-#orbitTxt{font-size:11px;color:var(--sub);line-height:1.45;margin-top:3px}
+#orbitTxt{font-size:0.7188rem;color:var(--sub);line-height:1.45;margin-top:3px}
 #lat tr.seoul td{color:#ff6b86;font-weight:700}
 #lat td.n{white-space:nowrap}
-#lat th{font-size:10.5px;color:var(--sub);font-weight:400}
-.pd{display:inline-block;font-size:10px;border-radius:4px;padding:0 4px;margin-left:3px;font-weight:700;color:#222}
+#lat th{font-size:0.7188rem;color:var(--sub);font-weight:400}
+.pd{display:inline-block;font-size:0.7188rem;border-radius:4px;padding:0 4px;margin-left:3px;font-weight:700;color:#222}
 .pd.w{background:#ffe27a}.pd.k{background:#7aa7ff}
-.myth{background:rgba(255,179,71,.1);border:1px solid rgba(255,179,71,.4);border-radius:10px;padding:8px 10px;font-size:12px;line-height:1.55;margin-top:4px}
+.myth{background:rgba(255,179,71,.1);border:1px solid rgba(255,179,71,.4);border-radius:10px;padding:8px 10px;font-size:0.75rem;line-height:1.55;margin-top:4px}
 .myth b.x{color:#ffb347}
 .flash{display:flex;gap:10px;margin:6px 0;flex-wrap:wrap}
 .flash svg{flex:1;min-width:220px;max-width:330px;background:#060c1a;border-radius:8px}
-.cap{font-size:11.5px;color:var(--sub)}
+.cap{font-size:0.7188rem;color:var(--sub)}
 .step .num{color:#ffe27a;font-weight:700}
-@media(max-width:820px){#ctrl{width:270px}}
+
 </style>
 </head>
 <body>
@@ -32,11 +31,11 @@
   <a class="home" href="../index.html">← 처음 화면</a>
   <h1>계절이 생기는 이유</h1>
   <p>지구본을 끌어서 돌리고, 휠로 확대·축소합니다. 날짜와 시각을 바꾸면 태양이 머리 위에 오는 곳(직하점)과 낮·밤의 경계가 실제 계산대로 움직입니다. 자전축 기울기를 0°로 바꾸면 무엇이 달라지는지도 확인해 보세요.</p>
-  <button class="primary" id="why" style="margin-top:8px;width:100%">📘 원리 알아보기</button>
+  <button class="primary" id="why">📘 원리 알아보기</button>
 </div>
 
 <div class="panel" id="ctrl">
-  <h2>① 날짜와 시각 <span style="font-weight:400;color:var(--sub);font-size:11px">(2026년, 한국 시각)</span></h2>
+  <h2>① 날짜와 시각 <span style="font-weight:400;color:var(--sub);font-size:0.7188rem">(2026년, 한국 시각)</span></h2>
   <div class="lbl"><span>날짜</span><b id="dateTxt"></b></div>
   <input type="range" id="doy" min="1" max="365" step="1" value="172">
   <div class="lbl"><span>시각</span><b id="timeTxt"></b></div>
@@ -67,7 +66,7 @@
     <button data-tilt="40">40° (더 크게)</button>
   </div>
 
-  <h2>④ 위도별 낮 길이와 남중 고도 <span style="font-weight:400;color:var(--sub);font-size:11px">· 누르면 이동</span></h2>
+  <h2>④ 위도별 낮 길이와 남중 고도 <span style="font-weight:400;color:var(--sub);font-size:0.7188rem">· 누르면 이동</span></h2>
   <table class="t" id="lat"></table>
   <div class="note">남중 고도: 태양이 하루 중 가장 높이 떴을 때 지평선과 이루는 각. 햇빛*: 정오에 같은 넓이의 땅이 받는 햇빛 세기(태양이 바로 머리 위=100, 공기에 흡수되는 양은 뺀 단순 계산). 낮 길이는 NOAA 식(대기에서 빛이 꺾이는 효과 포함)으로 계산해 적도에서도 12시간보다 조금 깁니다. 같은 까닭으로 북극권 바로 위에서는 동지 무렵에도 해가 잠깐 보이는 것으로 계산되고, 극야는 북극권보다 조금 더 북쪽부터 나타납니다. 북회귀선·북극권 줄은 실제 기울기(23.44°) 기준 위도입니다.</div>
 
@@ -172,6 +171,7 @@
 </div></div>
 <div id="tip"></div>
 
+<script src="../assets/ui.js"></script>
 <script src="../assets/three.min.js"></script>
 <script src="../assets/textures.js"></script>
 <script src="../assets/globe.js"></script>

@@ -6,24 +6,23 @@
 <title>대륙 이동과 판 구조론</title>
 <link rel="stylesheet" href="../assets/common.css">
 <style>
-#ctrl{width:330px}
 .tbig{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
-#tVal{font-size:21px;font-weight:700}
-#tEra{font-size:12px;color:var(--sub);text-align:right}
-.ends{display:flex;justify-content:space-between;font-size:10.5px;color:var(--sub);margin-top:-2px}
-.legend{font-size:11.5px;line-height:1.7;margin-top:6px}
+#tVal{font-size:1.3125rem;font-weight:700}
+#tEra{font-size:0.75rem;color:var(--sub);text-align:right}
+.ends{display:flex;justify-content:space-between;font-size:0.7188rem;color:var(--sub);margin-top:-2px}
+.legend{font-size:0.7188rem;line-height:1.7;margin-top:6px}
 .legend .ln{display:inline-block;width:18px;height:3px;border-radius:2px;vertical-align:3px;margin-right:4px}
 .legend .tri{display:inline-block;width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:10px solid #ff3b30;vertical-align:-1px;margin-right:4px}
 .legend .cd{display:inline-block;width:10px;height:10px;border-radius:50%;border:1px solid #000;vertical-align:-1px;margin-right:4px}
 .legend span.it{margin-right:10px;white-space:nowrap}
-button.k{padding:3px 7px;font-size:11.5px}
+button.k{padding:3px 7px;font-size:0.7188rem}
 button:disabled{opacity:.4;cursor:not-allowed}
-#past-note{font-size:11px;color:var(--warn);margin-top:4px;display:none}
+#past-note{font-size:0.7188rem;color:var(--warn);margin-top:4px;display:none}
 .mbtn{margin:6px 0 2px}
-table.t th{color:var(--sub);font-weight:400;font-size:11px}
+table.t th{color:var(--sub);font-weight:400;font-size:0.7188rem}
 .bar{height:6px;border-radius:3px;background:rgba(255,255,255,.1);position:relative;margin-top:2px}
 .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:3px}
-.mod-ex{font-size:12.5px;color:var(--sub)}
+.mod-ex{font-size:0.7813rem;color:var(--sub)}
 </style>
 </head>
 <body>
@@ -33,7 +32,7 @@ table.t th{color:var(--sub);font-weight:400;font-size:11px}
   <a class="home" href="../index.html">← 처음 화면</a>
   <h1>대륙 이동과 판 구조론</h1>
   <p>지구본을 끌어서 돌리고, 휠로 확대·축소합니다. 시간 슬라이더로 2억 5천만 년 전부터 지금까지 대륙이 어떻게 움직였는지 보고, 지금의 판 경계와 지진·화산이 어디에 모여 있는지 확인해 보세요.</p>
-  <button class="primary" id="why" style="margin-top:8px;width:100%">📘 원리 알아보기</button>
+  <button class="primary" id="why">📘 원리 알아보기</button>
 </div>
 
 <div class="panel" id="ctrl">
@@ -94,7 +93,7 @@ table.t th{color:var(--sub);font-weight:400;font-size:11px}
   <h2>④ 데이터로 확인: 판 경계와 겹칠까?</h2>
   <div id="stat"></div>
 
-  <h2>⑤ 도시는 어디에 있었을까? <span style="font-weight:400;color:var(--sub);font-size:11px">· 누르면 이동</span></h2>
+  <h2>⑤ 도시는 어디에 있었을까? <span style="font-weight:400;color:var(--sub);font-size:0.7188rem">· 누르면 이동</span></h2>
   <table class="t" id="cityT"></table>
   <div class="note">도시 점은 지금 그 자리의 땅이 과거에 어디 있었는지를 모델로 계산한 위치입니다(그때 도시가 있었다는 뜻이 아님). 10 Ma(100만 년×10) 간격 자료입니다.</div>
 </div>
@@ -158,6 +157,7 @@ table.t th{color:var(--sub);font-weight:400;font-size:11px}
 </div></div>
 <div id="tip"></div>
 
+<script src="../assets/ui.js"></script>
 <script src="../assets/three.min.js"></script>
 <script src="../assets/textures.js"></script>
 <script src="../assets/globe.js"></script>

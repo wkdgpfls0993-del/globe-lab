@@ -6,10 +6,10 @@
 <title>세계 인구와 도시 분포</title>
 <link rel="stylesheet" href="../assets/common.css">
 <style>
-#yearBadge{display:inline-block;font-size:11px;background:rgba(92,200,255,.18);border:1px solid var(--ac);border-radius:6px;padding:1px 6px;margin-left:4px;color:var(--ac);font-weight:700;vertical-align:2px}
-.legend{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11px;color:var(--sub);margin-top:6px}
+#yearBadge{display:inline-block;font-size:0.7188rem;background:rgba(92,200,255,.18);border:1px solid var(--ac);border-radius:6px;padding:1px 6px;margin-left:4px;color:var(--ac);font-weight:700;vertical-align:2px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:0.7188rem;color:var(--sub);margin-top:6px}
 .legend span{white-space:nowrap}
-.sl{display:flex;justify-content:space-between;font-size:11px;color:var(--sub);margin-top:4px}
+.sl{display:flex;justify-content:space-between;font-size:0.7188rem;color:var(--sub);margin-top:4px}
 .sl b{color:var(--tx)}
 #topTbl tr.sel td,#cityTbl tr.sel td{background:rgba(255,59,92,.18)}
 #topTbl tr.kor td{color:#ff8098}
@@ -19,10 +19,10 @@
 .scroll table.t th{position:sticky;top:0;background:#0c1830}
 .mbtn{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .cmp{display:flex;gap:8px;margin:6px 0}
-.cmp div{flex:1;border-radius:8px;padding:7px 9px;font-size:12.5px;background:rgba(255,255,255,.05);border:1px solid var(--line)}
-.mbox .note{font-size:11.5px}
-#modeLbl{font-size:12px;font-weight:700;margin-top:4px}
-@media(max-width:820px){.cmp{flex-direction:column}.scroll{max-height:140px}#ctrl{max-height:calc(68vh - 24px)}}
+.cmp div{flex:1;border-radius:8px;padding:7px 9px;font-size:0.7813rem;background:rgba(255,255,255,.05);border:1px solid var(--line)}
+.mbox .note{font-size:0.7188rem}
+#modeLbl{font-size:0.75rem;font-weight:700;margin-top:4px}
+@media(max-width:820px){.cmp{flex-direction:column}.scroll{max-height:140px}}
 </style>
 </head>
 <body>
@@ -32,7 +32,7 @@
   <a class="home" href="../index.html">← 처음 화면</a>
   <h1>세계 인구와 도시 분포</h1>
   <p>지구본을 끌어서 돌리고, 휠로 확대·축소합니다. 나라마다 세운 막대의 높이는 인구에 비례합니다<span id="yearBadge"></span>. 대도시 점과 밤의 불빛을 함께 보며 사람들이 어디에 모여 사는지 찾아보세요.</p>
-  <button class="primary" id="why" style="margin-top:8px;width:100%">📘 원리 알아보기</button>
+  <button class="primary" id="why">📘 원리 알아보기</button>
 </div>
 
 <div class="panel" id="ctrl">
@@ -61,7 +61,7 @@
   <h2>③ 시점 이동</h2>
   <div class="row" id="views"></div>
 
-  <h2>④ 인구 상위 10개국 <span style="font-weight:400;color:var(--sub);font-size:11px">· 누르면 이동</span></h2>
+  <h2>④ 인구 상위 10개국 <span style="font-weight:400;color:var(--sub);font-size:0.7188rem">· 누르면 이동</span></h2>
   <table class="t" id="topTbl"></table>
   <div class="note" id="korNote"></div>
 
@@ -69,7 +69,7 @@
   <table class="t" id="contTbl"></table>
   <div class="note" id="sumNote"></div>
 
-  <h2>⑥ 대도시 (UN, <span id="cityYear"></span>년) <span style="font-weight:400;color:var(--sub);font-size:11px">· 누르면 이동</span></h2>
+  <h2>⑥ 대도시 (UN, <span id="cityYear"></span>년) <span style="font-weight:400;color:var(--sub);font-size:0.7188rem">· 누르면 이동</span></h2>
   <div class="scroll"><table class="t" id="cityTbl"></table></div>
   <div class="note">UN 「세계 도시화 전망 2025」의 ‘도시’ 기준(격자 인구 밀도)으로 센 값입니다. 다른 자료의 도시 인구와 다를 수 있습니다.</div>
 </div>
@@ -142,6 +142,7 @@
 </div></div>
 <div id="tip"></div>
 
+<script src="../assets/ui.js"></script>
 <script src="../assets/three.min.js"></script>
 <script src="../assets/textures.js"></script>
 <script src="../assets/globe.js"></script>

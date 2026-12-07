@@ -4,68 +4,26 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>북극진동과 한파</title>
+<link rel="stylesheet" href="../assets/common.css">
 <style>
-:root{--bg:#04070f;--panel:rgba(10,18,34,.82);--line:rgba(140,180,255,.25);--tx:#e8f0ff;--sub:#9fb4d8;--ac:#5cc8ff;--cold:#7fd4ff;--warn:#ffb347}
-*{box-sizing:border-box}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;overflow:hidden}
-#gl{position:fixed;left:0;top:0;width:100vw;height:100vh;cursor:grab}
-#gl:active{cursor:grabbing}
-.panel{z-index:5;position:fixed;background:var(--panel);border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(8px);padding:12px 14px}
-#title{top:12px;left:12px;max-width:340px}
-#title h1{margin:0 0 4px;font-size:18px}
-#title .home{display:inline-block;margin-bottom:6px;font-size:12px;color:var(--sub);text-decoration:none}
-#title .home:hover{color:var(--ac)}
-#title p{margin:0;font-size:12px;color:var(--sub);line-height:1.5}
-#ctrl{top:12px;right:12px;width:310px;max-height:calc(100vh - 24px);overflow:auto}
-#ctrl h2{font-size:13px;margin:12px 0 6px;color:var(--ac)}
-#ctrl h2:first-child{margin-top:0}
-.row{display:flex;flex-wrap:wrap;gap:6px}
-button{background:rgba(255,255,255,.07);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font:inherit;font-size:12px;cursor:pointer}
-button:hover{background:rgba(92,200,255,.2)}
-button.on{background:rgba(92,200,255,.35);border-color:var(--ac)}
-input[type=range]{width:100%;accent-color:var(--ac)}
-.ao{display:flex;justify-content:space-between;font-size:11px;color:var(--sub)}
-#aoVal{font-size:22px;font-weight:700}
-#phase{font-size:13px;font-weight:700}
-#info{left:12px;bottom:12px;width:min(400px,calc(100vw - 350px));max-height:42vh;overflow:auto}
-#info h3{margin:0 0 6px;font-size:14px}
-#info p{margin:0 0 6px;font-size:12.5px;line-height:1.55}
-#info .src{font-size:11px;color:var(--sub);margin:0}
+:root{--cold:#7fd4ff}
+.ao{display:flex;justify-content:space-between;font-size:0.7188rem;color:var(--sub)}
+#aoVal{font-size:1.375rem;font-weight:700}
+#phase{font-size:0.8125rem;font-weight:700}
 #mini{text-align:center}
 #mini canvas{width:100%;display:block}
-#mini div{font-size:11px;color:var(--sub)}
-#temps{font-size:12px}
+#mini div{font-size:0.7188rem;color:var(--sub)}
+#temps{font-size:0.75rem}
 #temps table{width:100%;border-collapse:collapse}
 #temps td{padding:2px 0}
 #temps tr{cursor:pointer}
 #temps tr:hover td{background:rgba(92,200,255,.15)}
-.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;border:1px solid #000}
 #temps td:last-child{text-align:right;font-weight:700}
-#gspin{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:6;background:rgba(10,18,34,.84);border:1px solid rgba(140,180,255,.25);border-radius:20px;padding:7px 14px;font-size:13px;font-weight:700}
-#gspin.on{border-color:#5cc8ff}
-@media(max-width:820px){#gspin{left:12px;transform:none}}
-.clabel{z-index:2;position:fixed;left:0;top:0;pointer-events:none;font-size:12px;font-weight:700;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000,0 1px 2px #000;white-space:nowrap;transform:translate(10px,-50%)}
-.note{font-size:10.5px;color:var(--sub);margin-top:4px;line-height:1.4}
-#tip{position:fixed;pointer-events:none;background:rgba(0,0,0,.75);padding:3px 7px;border-radius:6px;font-size:12px;display:none}
-
-#modal{position:fixed;inset:0;background:rgba(2,6,14,.72);display:none;align-items:center;justify-content:center;z-index:20;padding:14px}
-#modal.open{display:flex}
-#mbox{background:#0c1830;border:1px solid var(--line);border-radius:14px;width:min(760px,100%);max-height:92vh;overflow:auto;padding:18px 22px;line-height:1.65}
-#mbox h2{margin:0 0 4px;font-size:20px}
-#mbox .lead{color:var(--sub);font-size:13px;margin:0 0 12px}
-.step{border-left:4px solid var(--ac);background:rgba(255,255,255,.05);border-radius:0 10px 10px 0;padding:10px 14px;margin:10px 0}
-.step h3{margin:0 0 4px;font-size:15px;color:var(--ac)}
-.step p,.step li{margin:3px 0;font-size:13.5px}
-.step ul{margin:4px 0;padding-left:20px}
 .step .cmp{display:flex;gap:8px;margin:6px 0}
-.step .cmp div{flex:1;border-radius:8px;padding:7px 9px;font-size:12.5px}
+.step .cmp div{flex:1;border-radius:8px;padding:7px 9px;font-size:0.7813rem}
 .cmp .pos{background:rgba(255,179,71,.14);border:1px solid rgba(255,179,71,.4)}
 .cmp .neg{background:rgba(92,200,255,.14);border:1px solid rgba(92,200,255,.4)}
-.tag{display:inline-block;font-size:11px;background:#ffb347;color:#222;border-radius:4px;padding:0 5px;margin-left:4px;font-weight:700}
-.quiz{background:rgba(255,255,255,.05);border-radius:10px;padding:10px 14px;margin-top:10px;font-size:13px}
-#mclose{float:right}
 @media(max-width:820px){.step .cmp{flex-direction:column}}
-@media(max-width:820px){#ctrl{width:250px}#title{display:none}}
 </style>
 </head>
 <body>
@@ -75,7 +33,7 @@ input[type=range]{width:100%;accent-color:var(--ac)}
 <a class="home" href="../index.html">← 처음 화면</a>
 <h1>북극진동과 한파</h1>
 <p>지구본을 끌어서 돌리고, 휠로 확대·축소합니다. 오른쪽 슬라이더로 북극진동(AO) 지수를 바꾸면 제트기류와 찬 공기가 어떻게 달라지는지 볼 수 있습니다.</p>
-<button id="why" style="margin-top:8px;width:100%;background:rgba(92,200,255,.3);border-color:#5cc8ff;font-weight:700">📘 왜 생길까? 원리 알아보기</button>
+<button id="why">📘 원리 알아보기</button>
 </div>
 
 <div class="panel" id="ctrl">
@@ -110,7 +68,7 @@ input[type=range]{width:100%;accent-color:var(--ac)}
 <button id="time" class="on">파동 흔들림</button>
 </div>
 
-<h2>④ 도시 모의 기온 (1월) <span style="font-weight:400;color:var(--sub);font-size:11px">· 도시 이름을 누르면 이동</span></h2>
+<h2>④ 도시 모의 기온 (1월) <span style="font-weight:400;color:var(--sub);font-size:0.7188rem">· 도시 이름을 누르면 이동</span></h2>
 <div id="temps"></div>
 <h2>⑤ 북극 위에서 본 모습</h2>
 <div id="mini"><canvas id="mc" width="420" height="420"></canvas><div>노란 선=제트기류, 파란 영역=찬 공기 (바깥 원 30°N)</div></div>
@@ -120,8 +78,8 @@ input[type=range]{width:100%;accent-color:var(--ac)}
 <div class="panel" id="info"></div>
 
 
-<div id="modal"><div id="mbox">
-<button id="mclose">✕ 닫기</button>
+<div class="modal" id="modal"><div class="mbox" id="mbox">
+<button class="close" id="mclose">✕ 닫기</button>
 <h2>북극진동은 왜 생길까?</h2>
 <p class="lead">차례대로 읽고, 아래 버튼으로 지구본에서 직접 확인해 보세요.</p>
 
@@ -170,10 +128,11 @@ input[type=range]{width:100%;accent-color:var(--ac)}
 3. 북극의 온도가 올라가면 제트기류는 왜 약해질 수 있을까요?<br>4. 성층권이 갑자기 따뜻해진 뒤 몇 주 지나면 AO는 어느 쪽으로 가기 쉬울까요?</div>
 <p class="note">참고: NOAA Climate.gov·NCEI의 북극진동·성층권 극소용돌이 설명, 기상청 2026년 1월 기후 분석, 시베리아 눈덮임 연구(Cohen 2014, Marshall 2025). 설명은 중학생 눈높이로 단순화했고, ③의 북극 온난화 영향과 ⑤의 눈덮임·바다얼음·열대 바다 영향은 연구가 진행 중입니다.</p>
 </div></div>
-<button id="gspin" class="on">⏸ 회전 멈추기</button>
+<button id="gspin" class="g-spin on">⏸ 회전 멈추기</button>
 <div id="labels"></div>
 <div id="tip"></div>
 
+<script src="../assets/ui.js"></script>
 <script src="../assets/three.min.js"></script>
 <script src="../assets/textures.js"></script>
 <script>
@@ -386,7 +345,7 @@ function cityTemp(c){ return c.base - 14*(coldAt(c)-c.ref); }
 
 /* 도시 이름표 */
 const labelBox=document.getElementById('labels');
-CITIES.forEach(c=>{const d=document.createElement('div');d.className='clabel';d.textContent=c.n;d.style.color=c.color;labelBox.appendChild(d);c.label=d;});
+CITIES.forEach(c=>{const d=document.createElement('div');d.className='g-label clabel';d.textContent=c.n;d.style.color=c.color;labelBox.appendChild(d);c.label=d;});
 const _wp=new THREE.Vector3(), _cp=new THREE.Vector3();
 function updateLabels(){
   labelBox.style.display=S.show.city?'block':'none'; if(!S.show.city)return;
@@ -537,7 +496,9 @@ function drawMini(){
 }
 
 /* ---------- 루프 ---------- */
-function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.setViewOffset(w,h,w>820?w*0.09:0,0,w,h);camera.updateProjectionMatrix();}
+function frameGlobe() { GlobeUI.frame(camera, innerWidth, innerHeight, 0.09); }
+function resize() { renderer.setSize(innerWidth, innerHeight, false); frameGlobe(); }
+addEventListener('globe-layout', frameGlobe);
 addEventListener('resize',resize);resize();
 
 const clock=new THREE.Clock(); let acc=0;
